@@ -1,0 +1,12 @@
+[project]
+name = "slotwise"
+version = "0.1.0"
+description = "Warehouse digital twin: slotting agent + picker agents replaying real Instacart orders"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "pandas>=2.0", "scipy>=1.11"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
