@@ -1,7 +1,9 @@
 {
  "meta": {
   "date": "2026-12-09",
-  "orders": 400,
+  "orders": 300,
+  "shuffles": 4,
+  "cooc_orders": 300000,
   "heldout_pool": 20000,
   "params": {
    "pick_s": 8,
@@ -11,6 +13,9 @@
    "shift_s": 14400,
    "reroute": false,
    "reroute_after_s": 2,
+   "reroute_margin_s": 3,
+   "reroute_max_blocked": 1.0,
+   "resequence": true,
    "lookahead_cells": 30,
    "move_wh_per_m": 0.07,
    "start_wh": 0.02,
@@ -25,16 +30,47 @@
    "floor_m2": 2640,
    "strategy": "abc",
    "pickers": 8,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 240.65,
-   "distance_per_order_m": 155.305,
-   "picks_per_picker_hour": 131.2757669919909,
-   "wait_per_order_s": 27.8475,
-   "energy_per_order_wh": 12.77638611111111,
-   "reroutes": 0,
-   "patience_passes": 0,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 182.54583333333332,
+    "distance_per_order_m": 155.31333333333333,
+    "picks_per_picker_hour": 133.17152670042435,
+    "wait_per_order_s": 28.2825,
+    "energy_per_order_wh": 12.796841666666667,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 182.54583333333332,
+    "distance_per_order_m": 155.31333333333333,
+    "picks_per_picker_hour": 133.17152670042435,
+    "wait_per_order_s": 28.2825,
+    "energy_per_order_wh": 12.796841666666667,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 8.636026686434395,
+   "change": {
+    "wait_per_order_s": [
+     0.0,
+     0.0
+    ],
+    "makespan_min": [
+     0.0,
+     0.0
+    ],
+    "energy_per_order_wh": [
+     0.0,
+     0.0
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "floor": "1 block, 1 m aisles",
@@ -42,53 +78,48 @@
    "aisle_width_m": 1,
    "floor_m2": 2640,
    "strategy": "abc",
-   "pickers": 8,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 239.65,
-   "distance_per_order_m": 159.74,
-   "picks_per_picker_hour": 131.78447154757302,
-   "wait_per_order_s": 19.5075,
-   "energy_per_order_wh": 13.052061111111112,
-   "reroutes": 911,
-   "patience_passes": 0,
-   "forced_moves": 0
-  },
-  {
-   "floor": "1 block, 1 m aisles",
-   "blocks": 1,
-   "aisle_width_m": 1,
-   "floor_m2": 2640,
-   "strategy": "abc",
    "pickers": 16,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 136.66666666666666,
-   "distance_per_order_m": 155.305,
-   "picks_per_picker_hour": 117.71686917208251,
-   "wait_per_order_s": 63.165,
-   "energy_per_order_wh": 13.08595,
-   "reroutes": 0,
-   "patience_passes": 0,
-   "forced_moves": 0
-  },
-  {
-   "floor": "1 block, 1 m aisles",
-   "blocks": 1,
-   "aisle_width_m": 1,
-   "floor_m2": 2640,
-   "strategy": "abc",
-   "pickers": 16,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 136.4,
-   "distance_per_order_m": 159.3,
-   "picks_per_picker_hour": 117.836181496759,
-   "wait_per_order_s": 56.2725,
-   "energy_per_order_wh": 13.345008333333334,
-   "reroutes": 904,
-   "patience_passes": 0,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 104.725,
+    "distance_per_order_m": 155.31333333333333,
+    "picks_per_picker_hour": 118.51945085251128,
+    "wait_per_order_s": 66.37166666666667,
+    "energy_per_order_wh": 13.124850925925927,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 104.725,
+    "distance_per_order_m": 155.31333333333333,
+    "picks_per_picker_hour": 118.51945085251128,
+    "wait_per_order_s": 66.37166666666667,
+    "energy_per_order_wh": 13.124850925925927,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 5.062062624508368,
+   "change": {
+    "wait_per_order_s": [
+     0.0,
+     0.0
+    ],
+    "makespan_min": [
+     0.0,
+     0.0
+    ],
+    "energy_per_order_wh": [
+     0.0,
+     0.0
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "floor": "1 block, 1 m aisles",
@@ -97,16 +128,47 @@
    "floor_m2": 2640,
    "strategy": "cooccurrence",
    "pickers": 8,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 226.61666666666667,
-   "distance_per_order_m": 115.21,
-   "picks_per_picker_hour": 139.11914214685913,
-   "wait_per_order_s": 51.5475,
-   "energy_per_order_wh": 9.841527777777777,
-   "reroutes": 0,
-   "patience_passes": 10,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 172.0375,
+    "distance_per_order_m": 113.78,
+    "picks_per_picker_hour": 141.18670603395486,
+    "wait_per_order_s": 53.135,
+    "energy_per_order_wh": 9.757846296296297,
+    "reroutes": 0.0,
+    "patience_passes": 7.75,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 172.27083333333334,
+    "distance_per_order_m": 113.77166666666668,
+    "picks_per_picker_hour": 140.97546000881655,
+    "wait_per_order_s": 53.54833333333333,
+    "energy_per_order_wh": 9.759808333333334,
+    "reroutes": 0.5,
+    "patience_passes": 7.75,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 7.280832095096579,
+   "change": {
+    "wait_per_order_s": [
+     0.8010853414303243,
+     2.547451385748431
+    ],
+    "makespan_min": [
+     0.13709361535448328,
+     0.4359576968272568
+    ],
+    "energy_per_order_wh": [
+     0.020132243854964482,
+     0.06402053545878705
+    ],
+    "distance_per_order_m": [
+     -0.007324075701645172,
+     0.023290560731231646
+    ]
+   }
   },
   {
    "floor": "1 block, 1 m aisles",
@@ -114,53 +176,48 @@
    "aisle_width_m": 1,
    "floor_m2": 2640,
    "strategy": "cooccurrence",
-   "pickers": 8,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 231.18333333333334,
-   "distance_per_order_m": 116.33,
-   "picks_per_picker_hour": 136.5478813482164,
-   "wait_per_order_s": 55.055,
-   "energy_per_order_wh": 9.949772222222222,
-   "reroutes": 298,
-   "patience_passes": 0,
-   "forced_moves": 0
-  },
-  {
-   "floor": "1 block, 1 m aisles",
-   "blocks": 1,
-   "aisle_width_m": 1,
-   "floor_m2": 2640,
-   "strategy": "cooccurrence",
    "pickers": 16,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 142.96666666666667,
-   "distance_per_order_m": 115.21,
-   "picks_per_picker_hour": 111.28127504229364,
-   "wait_per_order_s": 120.8325,
-   "energy_per_order_wh": 10.299983333333335,
-   "reroutes": 0,
-   "patience_passes": 64,
-   "forced_moves": 0
-  },
-  {
-   "floor": "1 block, 1 m aisles",
-   "blocks": 1,
-   "aisle_width_m": 1,
-   "floor_m2": 2640,
-   "strategy": "cooccurrence",
-   "pickers": 16,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 163.26666666666668,
-   "distance_per_order_m": 116.865,
-   "picks_per_picker_hour": 97.62791303215727,
-   "wait_per_order_s": 166.4675,
-   "energy_per_order_wh": 10.698861111111112,
-   "reroutes": 335,
-   "patience_passes": 22,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 110.07500000000002,
+    "distance_per_order_m": 113.78,
+    "picks_per_picker_hour": 112.58104697587018,
+    "wait_per_order_s": 123.97416666666666,
+    "energy_per_order_wh": 10.225574074074075,
+    "reroutes": 0.0,
+    "patience_passes": 56.5,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 109.27083333333334,
+    "distance_per_order_m": 113.78,
+    "picks_per_picker_hour": 113.27749987518821,
+    "wait_per_order_s": 121.91749999999999,
+    "energy_per_order_wh": 10.215621296296296,
+    "reroutes": 1.25,
+    "patience_passes": 52.0,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 8.559752595537894,
+   "change": {
+    "wait_per_order_s": [
+     -1.624993542455297,
+     3.126877864223835
+    ],
+    "makespan_min": [
+     -0.7325135502285668,
+     0.9796955452578378
+    ],
+    "energy_per_order_wh": [
+     -0.09715433789300731,
+     0.23958629693348707
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "floor": "2 blocks, 1 m aisles",
@@ -169,16 +226,47 @@
    "floor_m2": 2760,
    "strategy": "abc",
    "pickers": 8,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 215.96666666666667,
-   "distance_per_order_m": 133.97,
-   "picks_per_picker_hour": 146.46379812105704,
-   "wait_per_order_s": 18.955,
-   "energy_per_order_wh": 11.083194444444446,
-   "reroutes": 0,
-   "patience_passes": 0,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 164.72083333333333,
+    "distance_per_order_m": 135.14666666666668,
+    "picks_per_picker_hour": 147.5092016939419,
+    "wait_per_order_s": 19.824166666666667,
+    "energy_per_order_wh": 11.194179629629632,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 164.72083333333333,
+    "distance_per_order_m": 135.14666666666668,
+    "picks_per_picker_hour": 147.5092016939419,
+    "wait_per_order_s": 19.824166666666667,
+    "energy_per_order_wh": 11.194179629629632,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 15.13761467889909,
+   "change": {
+    "wait_per_order_s": [
+     0.0,
+     0.0
+    ],
+    "makespan_min": [
+     0.0,
+     0.0
+    ],
+    "energy_per_order_wh": [
+     0.0,
+     0.0
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "floor": "2 blocks, 1 m aisles",
@@ -186,53 +274,48 @@
    "aisle_width_m": 1,
    "floor_m2": 2760,
    "strategy": "abc",
-   "pickers": 8,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 213.91666666666666,
-   "distance_per_order_m": 135.965,
-   "picks_per_picker_hour": 147.69994386503973,
-   "wait_per_order_s": 13.1725,
-   "energy_per_order_wh": 11.190741666666668,
-   "reroutes": 506,
-   "patience_passes": 0,
-   "forced_moves": 0
-  },
-  {
-   "floor": "2 blocks, 1 m aisles",
-   "blocks": 2,
-   "aisle_width_m": 1,
-   "floor_m2": 2760,
-   "strategy": "abc",
    "pickers": 16,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 118.53333333333333,
-   "distance_per_order_m": 133.97,
-   "picks_per_picker_hour": 134.72511678045277,
-   "wait_per_order_s": 42.8075,
-   "energy_per_order_wh": 11.290311111111112,
-   "reroutes": 0,
-   "patience_passes": 0,
-   "forced_moves": 0
-  },
-  {
-   "floor": "2 blocks, 1 m aisles",
-   "blocks": 2,
-   "aisle_width_m": 1,
-   "floor_m2": 2760,
-   "strategy": "abc",
-   "pickers": 16,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 119.0,
-   "distance_per_order_m": 138.265,
-   "picks_per_picker_hour": 134.27520077354893,
-   "wait_per_order_s": 36.9475,
-   "energy_per_order_wh": 11.578141666666667,
-   "reroutes": 844,
-   "patience_passes": 0,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 91.84583333333333,
+    "distance_per_order_m": 135.14666666666668,
+    "picks_per_picker_hour": 135.21146133031954,
+    "wait_per_order_s": 44.99166666666667,
+    "energy_per_order_wh": 11.408126851851852,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 91.84583333333333,
+    "distance_per_order_m": 135.14666666666668,
+    "picks_per_picker_hour": 135.21146133031954,
+    "wait_per_order_s": 44.99166666666667,
+    "energy_per_order_wh": 11.408126851851852,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 12.599520754425274,
+   "change": {
+    "wait_per_order_s": [
+     0.0,
+     0.0
+    ],
+    "makespan_min": [
+     0.0,
+     0.0
+    ],
+    "energy_per_order_wh": [
+     0.0,
+     0.0
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "floor": "2 blocks, 1 m aisles",
@@ -241,16 +324,47 @@
    "floor_m2": 2760,
    "strategy": "cooccurrence",
    "pickers": 8,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 205.7,
-   "distance_per_order_m": 97.55,
-   "picks_per_picker_hour": 153.0226815904662,
-   "wait_per_order_s": 44.1675,
-   "energy_per_order_wh": 8.438586111111112,
-   "reroutes": 0,
-   "patience_passes": 7,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 155.40833333333336,
+    "distance_per_order_m": 96.6,
+    "picks_per_picker_hour": 156.6591541707018,
+    "wait_per_order_s": 42.799166666666665,
+    "energy_per_order_wh": 8.370285185185185,
+    "reroutes": 0.0,
+    "patience_passes": 7.0,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 154.52083333333334,
+    "distance_per_order_m": 96.6,
+    "picks_per_picker_hour": 157.52224013602086,
+    "wait_per_order_s": 41.442499999999995,
+    "energy_per_order_wh": 8.361929629629628,
+    "reroutes": 2.0,
+    "patience_passes": 7.75,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 10.600994862594803,
+   "change": {
+    "wait_per_order_s": [
+     -3.2091808574566256,
+     4.766092137238106
+    ],
+    "makespan_min": [
+     -0.5747812770337785,
+     0.7432520761951067
+    ],
+    "energy_per_order_wh": [
+     -0.0998591223720674,
+     0.15592135716172048
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "floor": "2 blocks, 1 m aisles",
@@ -258,53 +372,48 @@
    "aisle_width_m": 1,
    "floor_m2": 2760,
    "strategy": "cooccurrence",
-   "pickers": 8,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 208.95,
-   "distance_per_order_m": 99.375,
-   "picks_per_picker_hour": 150.95114439277734,
-   "wait_per_order_s": 44.9275,
-   "energy_per_order_wh": 8.581716666666667,
-   "reroutes": 369,
-   "patience_passes": 0,
-   "forced_moves": 0
-  },
-  {
-   "floor": "2 blocks, 1 m aisles",
-   "blocks": 2,
-   "aisle_width_m": 1,
-   "floor_m2": 2760,
-   "strategy": "cooccurrence",
    "pickers": 16,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 129.06666666666666,
-   "distance_per_order_m": 97.55,
-   "picks_per_picker_hour": 124.05681056802297,
-   "wait_per_order_s": 102.265,
-   "energy_per_order_wh": 8.804169444444444,
-   "reroutes": 0,
-   "patience_passes": 85,
-   "forced_moves": 0
-  },
-  {
-   "floor": "2 blocks, 1 m aisles",
-   "blocks": 2,
-   "aisle_width_m": 1,
-   "floor_m2": 2760,
-   "strategy": "cooccurrence",
-   "pickers": 16,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 156.91666666666666,
-   "distance_per_order_m": 99.645,
-   "picks_per_picker_hour": 100.96742269706947,
-   "wait_per_order_s": 169.27,
-   "energy_per_order_wh": 9.360891666666667,
-   "reroutes": 406,
-   "patience_passes": 19,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 97.74583333333334,
+    "distance_per_order_m": 96.6,
+    "picks_per_picker_hour": 126.6778430403082,
+    "wait_per_order_s": 101.58916666666666,
+    "energy_per_order_wh": 8.735860185185185,
+    "reroutes": 0.0,
+    "patience_passes": 67.75,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 97.42916666666667,
+    "distance_per_order_m": 96.6,
+    "picks_per_picker_hour": 127.6933371286837,
+    "wait_per_order_s": 99.20833333333333,
+    "energy_per_order_wh": 8.724062962962963,
+    "reroutes": 4.0,
+    "patience_passes": 67.75,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 7.844463229078613,
+   "change": {
+    "wait_per_order_s": [
+     -2.332015047023056,
+     6.4399020797429705
+    ],
+    "makespan_min": [
+     -0.3108328462921167,
+     2.3111111410679674
+    ],
+    "energy_per_order_wh": [
+     -0.1349975445130991,
+     0.4534776746214975
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "floor": "3 blocks, 1 m aisles",
@@ -313,16 +422,47 @@
    "floor_m2": 2880,
    "strategy": "abc",
    "pickers": 8,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 204.5,
-   "distance_per_order_m": 124.05,
-   "picks_per_picker_hour": 154.33599176742987,
-   "wait_per_order_s": 15.5275,
-   "energy_per_order_wh": 10.30230277777778,
-   "reroutes": 0,
-   "patience_passes": 0,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 155.95,
+    "distance_per_order_m": 124.54,
+    "picks_per_picker_hour": 156.18405127728337,
+    "wait_per_order_s": 15.659999999999998,
+    "energy_per_order_wh": 10.354601851851854,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 155.92916666666667,
+    "distance_per_order_m": 124.54,
+    "picks_per_picker_hour": 156.05341811664906,
+    "wait_per_order_s": 15.870833333333332,
+    "energy_per_order_wh": 10.356566666666668,
+    "reroutes": 0.5,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 6.975199291408329,
+   "change": {
+    "wait_per_order_s": [
+     1.310579634402917,
+     4.950134329615198
+    ],
+    "makespan_min": [
+     -0.013370784663704893,
+     0.02548828026794431
+    ],
+    "energy_per_order_wh": [
+     0.01896672327967308,
+     0.05880706632182321
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "floor": "3 blocks, 1 m aisles",
@@ -330,53 +470,48 @@
    "aisle_width_m": 1,
    "floor_m2": 2880,
    "strategy": "abc",
-   "pickers": 8,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 204.2,
-   "distance_per_order_m": 126.605,
-   "picks_per_picker_hour": 154.29312154070905,
-   "wait_per_order_s": 11.48,
-   "energy_per_order_wh": 10.468977777777779,
-   "reroutes": 512,
-   "patience_passes": 0,
-   "forced_moves": 0
-  },
-  {
-   "floor": "3 blocks, 1 m aisles",
-   "blocks": 3,
-   "aisle_width_m": 1,
-   "floor_m2": 2880,
-   "strategy": "abc",
    "pickers": 16,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 113.06666666666666,
-   "distance_per_order_m": 124.05,
-   "picks_per_picker_hour": 142.3421884342701,
-   "wait_per_order_s": 37.29,
-   "energy_per_order_wh": 10.485375000000001,
-   "reroutes": 0,
-   "patience_passes": 0,
-   "forced_moves": 0
-  },
-  {
-   "floor": "3 blocks, 1 m aisles",
-   "blocks": 3,
-   "aisle_width_m": 1,
-   "floor_m2": 2880,
-   "strategy": "abc",
-   "pickers": 16,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 111.65,
-   "distance_per_order_m": 127.92,
-   "picks_per_picker_hour": 143.9640608201505,
-   "wait_per_order_s": 28.0725,
-   "energy_per_order_wh": 10.713788888888889,
-   "reroutes": 755,
-   "patience_passes": 0,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 86.43333333333334,
+    "distance_per_order_m": 124.54,
+    "picks_per_picker_hour": 143.90997250350952,
+    "wait_per_order_s": 37.865,
+    "energy_per_order_wh": 10.538567592592592,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 86.37083333333334,
+    "distance_per_order_m": 124.54,
+    "picks_per_picker_hour": 144.02031238266483,
+    "wait_per_order_s": 37.663333333333334,
+    "energy_per_order_wh": 10.5367,
+    "reroutes": 0.5,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 3.556673253098608,
+   "change": {
+    "wait_per_order_s": [
+     -0.5273709902371027,
+     1.6770397489539866
+    ],
+    "makespan_min": [
+     -0.07287213369607526,
+     0.23173338515351932
+    ],
+    "energy_per_order_wh": [
+     -0.017716025721872808,
+     0.05633696179555553
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "floor": "3 blocks, 1 m aisles",
@@ -385,16 +520,47 @@
    "floor_m2": 2880,
    "strategy": "cooccurrence",
    "pickers": 8,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 200.2,
-   "distance_per_order_m": 94.515,
-   "picks_per_picker_hour": 157.48322535255636,
-   "wait_per_order_s": 40.08,
-   "energy_per_order_wh": 8.176530555555555,
-   "reroutes": 0,
-   "patience_passes": 10,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 152.90416666666667,
+    "distance_per_order_m": 93.94666666666667,
+    "picks_per_picker_hour": 159.0494248181567,
+    "wait_per_order_s": 41.69083333333333,
+    "energy_per_order_wh": 8.156997222222222,
+    "reroutes": 0.0,
+    "patience_passes": 8.5,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 152.3458333333333,
+    "distance_per_order_m": 93.94666666666667,
+    "picks_per_picker_hour": 159.6664955223149,
+    "wait_per_order_s": 40.75083333333333,
+    "energy_per_order_wh": 8.151393518518518,
+    "reroutes": 4.5,
+    "patience_passes": 9.0,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 10.273858921161839,
+   "change": {
+    "wait_per_order_s": [
+     -2.2062118064521656,
+     9.011615708275851
+    ],
+    "makespan_min": [
+     -0.36618813075229295,
+     1.4130454806338315
+    ],
+    "energy_per_order_wh": [
+     -0.06864832500185492,
+     0.2558816376065774
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "floor": "3 blocks, 1 m aisles",
@@ -402,53 +568,48 @@
    "aisle_width_m": 1,
    "floor_m2": 2880,
    "strategy": "cooccurrence",
-   "pickers": 8,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 203.18333333333334,
-   "distance_per_order_m": 97.14,
-   "picks_per_picker_hour": 155.17112941273848,
-   "wait_per_order_s": 40.1225,
-   "energy_per_order_wh": 8.374688888888889,
-   "reroutes": 402,
-   "patience_passes": 1,
-   "forced_moves": 0
-  },
-  {
-   "floor": "3 blocks, 1 m aisles",
-   "blocks": 3,
-   "aisle_width_m": 1,
-   "floor_m2": 2880,
-   "strategy": "cooccurrence",
    "pickers": 16,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 126.01666666666667,
-   "distance_per_order_m": 94.515,
-   "picks_per_picker_hour": 127.34003532128787,
-   "wait_per_order_s": 97.1725,
-   "energy_per_order_wh": 8.529727777777778,
-   "reroutes": 0,
-   "patience_passes": 87,
-   "forced_moves": 0
-  },
-  {
-   "floor": "3 blocks, 1 m aisles",
-   "blocks": 3,
-   "aisle_width_m": 1,
-   "floor_m2": 2880,
-   "strategy": "cooccurrence",
-   "pickers": 16,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 155.88333333333333,
-   "distance_per_order_m": 97.475,
-   "picks_per_picker_hour": 101.25850707572647,
-   "wait_per_order_s": 169.9725,
-   "energy_per_order_wh": 9.186261111111111,
-   "reroutes": 437,
-   "patience_passes": 27,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 96.59166666666667,
+    "distance_per_order_m": 93.94666666666667,
+    "picks_per_picker_hour": 128.92277865362288,
+    "wait_per_order_s": 98.78166666666667,
+    "energy_per_order_wh": 8.508428703703704,
+    "reroutes": 0.0,
+    "patience_passes": 71.25,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 94.90416666666667,
+    "distance_per_order_m": 93.94666666666667,
+    "picks_per_picker_hour": 130.74429317291194,
+    "wait_per_order_s": 94.61083333333333,
+    "energy_per_order_wh": 8.485121296296295,
+    "reroutes": 6.5,
+    "patience_passes": 68.5,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 8.17362700228832,
+   "change": {
+    "wait_per_order_s": [
+     -4.179395537690344,
+     4.220171109156681
+    ],
+    "makespan_min": [
+     -1.7444137805460613,
+     1.0325106095563383
+    ],
+    "energy_per_order_wh": [
+     -0.27375716401573935,
+     0.2583416728553622
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "floor": "1 block, 2 m aisles",
@@ -457,16 +618,47 @@
    "floor_m2": 3520,
    "strategy": "abc",
    "pickers": 8,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 231.96666666666667,
-   "distance_per_order_m": 170.805,
-   "picks_per_picker_hour": 136.2798727850977,
-   "wait_per_order_s": 0.0,
-   "energy_per_order_wh": 13.706172222222223,
-   "reroutes": 0,
-   "patience_passes": 0,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 175.94583333333333,
+    "distance_per_order_m": 171.41333333333333,
+    "picks_per_picker_hour": 138.07579614774966,
+    "wait_per_order_s": 0.0,
+    "energy_per_order_wh": 13.766814814814815,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 175.94583333333333,
+    "distance_per_order_m": 171.41333333333333,
+    "picks_per_picker_hour": 138.07579614774966,
+    "wait_per_order_s": 0.0,
+    "energy_per_order_wh": 13.766814814814815,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 0.0,
+   "change": {
+    "wait_per_order_s": [
+     0.0,
+     0.0
+    ],
+    "makespan_min": [
+     0.0,
+     0.0
+    ],
+    "energy_per_order_wh": [
+     0.0,
+     0.0
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "floor": "1 block, 2 m aisles",
@@ -474,53 +666,48 @@
    "aisle_width_m": 2,
    "floor_m2": 3520,
    "strategy": "abc",
-   "pickers": 8,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 231.96666666666667,
-   "distance_per_order_m": 170.805,
-   "picks_per_picker_hour": 136.2798727850977,
-   "wait_per_order_s": 0.0,
-   "energy_per_order_wh": 13.706172222222223,
-   "reroutes": 0,
-   "patience_passes": 0,
-   "forced_moves": 0
-  },
-  {
-   "floor": "1 block, 2 m aisles",
-   "blocks": 1,
-   "aisle_width_m": 2,
-   "floor_m2": 3520,
-   "strategy": "abc",
    "pickers": 16,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 118.13333333333334,
-   "distance_per_order_m": 170.805,
-   "picks_per_picker_hour": 136.2798727850977,
-   "wait_per_order_s": 0.0,
-   "energy_per_order_wh": 13.706172222222223,
-   "reroutes": 0,
-   "patience_passes": 0,
-   "forced_moves": 0
-  },
-  {
-   "floor": "1 block, 2 m aisles",
-   "blocks": 1,
-   "aisle_width_m": 2,
-   "floor_m2": 3520,
-   "strategy": "abc",
-   "pickers": 16,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 118.13333333333334,
-   "distance_per_order_m": 170.805,
-   "picks_per_picker_hour": 136.2798727850977,
-   "wait_per_order_s": 0.0,
-   "energy_per_order_wh": 13.706172222222223,
-   "reroutes": 0,
-   "patience_passes": 0,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 90.1375,
+    "distance_per_order_m": 171.41333333333333,
+    "picks_per_picker_hour": 138.07579614774966,
+    "wait_per_order_s": 0.0,
+    "energy_per_order_wh": 13.766814814814815,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 90.1375,
+    "distance_per_order_m": 171.41333333333333,
+    "picks_per_picker_hour": 138.07579614774966,
+    "wait_per_order_s": 0.0,
+    "energy_per_order_wh": 13.766814814814815,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 0.0,
+   "change": {
+    "wait_per_order_s": [
+     0.0,
+     0.0
+    ],
+    "makespan_min": [
+     0.0,
+     0.0
+    ],
+    "energy_per_order_wh": [
+     0.0,
+     0.0
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "floor": "1 block, 2 m aisles",
@@ -529,34 +716,47 @@
    "floor_m2": 3520,
    "strategy": "cooccurrence",
    "pickers": 8,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 196.85,
-   "distance_per_order_m": 128.605,
-   "picks_per_picker_hour": 160.97026940002146,
-   "wait_per_order_s": 0.0,
-   "energy_per_order_wh": 10.49367777777778,
-   "reroutes": 0,
-   "patience_passes": 0,
-   "forced_moves": 0
-  },
-  {
-   "floor": "1 block, 2 m aisles",
-   "blocks": 1,
-   "aisle_width_m": 2,
-   "floor_m2": 3520,
-   "strategy": "cooccurrence",
-   "pickers": 8,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 196.85,
-   "distance_per_order_m": 128.605,
-   "picks_per_picker_hour": 160.97026940002146,
-   "wait_per_order_s": 0.0,
-   "energy_per_order_wh": 10.49367777777778,
-   "reroutes": 0,
-   "patience_passes": 0,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 147.88333333333333,
+    "distance_per_order_m": 127.07333333333334,
+    "picks_per_picker_hour": 164.32389173121445,
+    "wait_per_order_s": 0.0,
+    "energy_per_order_wh": 10.391481481481483,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 147.88333333333333,
+    "distance_per_order_m": 127.07333333333334,
+    "picks_per_picker_hour": 164.32389173121445,
+    "wait_per_order_s": 0.0,
+    "energy_per_order_wh": 10.391481481481483,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 0.0,
+   "change": {
+    "wait_per_order_s": [
+     0.0,
+     0.0
+    ],
+    "makespan_min": [
+     0.0,
+     0.0
+    ],
+    "energy_per_order_wh": [
+     0.0,
+     0.0
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   },
   {
    "floor": "1 block, 2 m aisles",
@@ -565,34 +765,47 @@
    "floor_m2": 3520,
    "strategy": "cooccurrence",
    "pickers": 16,
-   "reroute": "off",
-   "orders": 400,
-   "makespan_min": 99.93333333333334,
-   "distance_per_order_m": 128.605,
-   "picks_per_picker_hour": 160.97026940002146,
-   "wait_per_order_s": 0.0,
-   "energy_per_order_wh": 10.49367777777778,
-   "reroutes": 0,
-   "patience_passes": 0,
-   "forced_moves": 0
-  },
-  {
-   "floor": "1 block, 2 m aisles",
-   "blocks": 1,
-   "aisle_width_m": 2,
-   "floor_m2": 3520,
-   "strategy": "cooccurrence",
-   "pickers": 16,
-   "reroute": "on",
-   "orders": 400,
-   "makespan_min": 99.93333333333334,
-   "distance_per_order_m": 128.605,
-   "picks_per_picker_hour": 160.97026940002146,
-   "wait_per_order_s": 0.0,
-   "energy_per_order_wh": 10.49367777777778,
-   "reroutes": 0,
-   "patience_passes": 0,
-   "forced_moves": 0
+   "off": {
+    "orders": 300.0,
+    "makespan_min": 76.41666666666667,
+    "distance_per_order_m": 127.07333333333334,
+    "picks_per_picker_hour": 164.32389173121445,
+    "wait_per_order_s": 0.0,
+    "energy_per_order_wh": 10.391481481481483,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "on": {
+    "orders": 300.0,
+    "makespan_min": 76.41666666666667,
+    "distance_per_order_m": 127.07333333333334,
+    "picks_per_picker_hour": 164.32389173121445,
+    "wait_per_order_s": 0.0,
+    "energy_per_order_wh": 10.391481481481483,
+    "reroutes": 0.0,
+    "patience_passes": 0.0,
+    "forced_moves": 0.0
+   },
+   "off_wait_spread_pct": 0.0,
+   "change": {
+    "wait_per_order_s": [
+     0.0,
+     0.0
+    ],
+    "makespan_min": [
+     0.0,
+     0.0
+    ],
+    "energy_per_order_wh": [
+     0.0,
+     0.0
+    ],
+    "distance_per_order_m": [
+     0.0,
+     0.0
+    ]
+   }
   }
  ]
 }
