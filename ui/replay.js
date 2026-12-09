@@ -71,6 +71,7 @@ export class Replay {
   }
 
   kpis(t, pickS) {
+    t = Math.min(Math.max(t, 0), this.ticks - 1);
     const s = this.totals, orders = s.orders[t];
     const hours = Math.max(t, 1) * this.n / 3600;
     return {

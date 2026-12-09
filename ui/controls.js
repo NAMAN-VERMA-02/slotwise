@@ -71,7 +71,8 @@ export function playback(state, getTicks, draw) {
   });
   let last = performance.now();
   return (now) => {
-    const dt = Math.min((now - last) / 1000, 0.1);
+    // rAF timestamps can precede the performance.now() taken at start-up.
+    const dt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
     last = now;
     const ticks = getTicks();
     if (state.playing && ticks) {

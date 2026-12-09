@@ -56,7 +56,7 @@ body {
 .scenario { font: 700 32px/1 var(--cond); }
 .clock { font: 600 22px/1 var(--cond); color: var(--ink-2); }
 .legend {
-  position: absolute; left: 20px; bottom: 16px; display: grid; gap: 6px;
+  position: absolute; right: 20px; bottom: 16px; display: grid; gap: 6px;
   background: var(--stock); border: var(--rule); padding: 10px 12px; font-size: 13px;
 }
 .legend-row { display: flex; align-items: center; gap: 8px; }
