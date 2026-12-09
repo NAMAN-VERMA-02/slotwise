@@ -240,10 +240,12 @@ def _reroute(layout, params, p: Picker, blocked: frozenset, expected_wait: int) 
     occupied now and cells other pickers are about to walk through. A picker
     can then do its other picks first and come back, or take a detour.
 
-    Do-no-harm rule: the new plan is taken only if it saves at least
-    ``reroute_margin_s`` over waiting ``expected_wait`` and the old plan, AND
-    it uses no more cart energy (one extra metre costs as much as ~13 s of
-    standing with the always-on draw), so it can never trade electricity for time.
+    Do-no-harm rule: the plan is charged for the squeezes its later legs may
+    cause (busy cells it would walk back through cost both pickers ``pass_s``),
+    and is taken only if it still saves at least ``reroute_margin_s`` over
+    waiting ``expected_wait``, AND uses no more cart energy (one extra metre
+    costs as much as ~13 s of standing with the always-on draw), so it can
+    never trade electricity for time or one picker's time for another's.
     """
     rest = range(p.i + 1, len(p.cells))
     picks = [(p.cells[k], p.dwell_at[k]) for k in rest if p.dwell_at[k] and k < len(p.cells) - 1]
@@ -254,18 +256,15 @@ def _reroute(layout, params, p: Picker, blocked: frozenset, expected_wait: int) 
     first = [0] + [int(here[c[1], c[0]]) if here[c[1], c[0]] >= 0 else big for c in nodes[1:]]
     d = [first] + [[layout.dist(a, b) for b in nodes] for a in nodes[1:]]
     order = _open_tour(d)
-    new_len = sum(d[a][b] for a, b in zip(order, order[1:]))
-    if new_len >= big:
+    if sum(d[a][b] for a, b in zip(order, order[1:])) >= big:
         return False
-    extra_m = new_len - (len(p.cells) - 1 - p.i)  # pick dwell is the same in both plans
-    saved_s = expected_wait - extra_m
-    idle_wh_s = params.idle_w / 3600
-    extra_wh = params.move_wh_per_m * extra_m + idle_wh_s * (extra_m - expected_wait)
-    if saved_s < params.reroute_margin_s or extra_wh > 0:
-        return False
-    cells, dwell, here_dwell = [], [], 0
+    cells, dwell, here_dwell, squeezes = [], [], 0, 0
     for leg, (a, b) in enumerate(zip(order, order[1:])):
-        steps = layout.path(nodes[a], nodes[b], blocked) if leg == 0 else layout.walk(nodes[a], nodes[b])
+        if leg == 0:
+            steps = layout.path(nodes[a], nodes[b], blocked)
+        else:  # later legs: busy cells on them are squeezes waiting to happen
+            steps = layout.walk(nodes[a], nodes[b])
+            squeezes += sum(c in blocked for c in steps)
         cells += steps
         dwell += [0] * len(steps)
         if 0 < b < len(nodes) - 1:
@@ -274,6 +273,14 @@ def _reroute(layout, params, p: Picker, blocked: frozenset, expected_wait: int) 
             else:  # a pick right where the picker stands
                 here_dwell += picks[b - 1][1]
     if not cells:
+        return False
+    # Cost the plan for everyone: each squeeze it may cause costs both pickers pass_s.
+    extra_m = len(cells) - (len(p.cells) - 1 - p.i)  # pick dwell is the same in both plans
+    squeeze_s = 2 * params.pass_s * squeezes
+    saved_s = expected_wait - extra_m - squeeze_s
+    idle_wh_s = params.idle_w / 3600
+    extra_wh = params.move_wh_per_m * extra_m + idle_wh_s * (extra_m + squeeze_s - expected_wait)
+    if saved_s < params.reroute_margin_s or extra_wh > 0:
         return False
     assert sum(dwell) + here_dwell == sum(w for _, w in picks), "re-plan lost a pick"
     p.cells[p.i + 1:] = cells
