@@ -36,6 +36,10 @@ class Layout:
     def depot(self) -> Point:
         return (0, 0)
 
+    def cell(self, point: Point) -> tuple[int, int]:
+        """Floor cell (x, y) in metres of a pick point."""
+        return (point[0] * self.pitch, point[1])
+
     def face_point(self, face: int) -> Point:
         aisle_side, bay = divmod(face, self.bays)
         return (aisle_side // 2, bay + 1)
