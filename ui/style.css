@@ -22,6 +22,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body {
   background: var(--stock);
@@ -149,7 +150,7 @@ body.loading .rail, body.loading .legend { opacity: 0.4; }
 .swatch { width: 12px; height: 12px; border: 1px solid var(--ink); }
 .swatch.rack { background: #c9ccc4; }
 .swatch.floor { background: #e9ebe6; }
-.swatch.narrow { background: #f6d2b8; }
+.swatch.narrow { background: #f7e3d3; }
 .swatch.wall { background: #6b7177; }
 .swatch.drop { background: var(--ink); }
 .legend-row .swatch { margin-left: 6px; }

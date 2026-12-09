@@ -131,6 +131,10 @@ def make_handler(inputs: Inputs):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(UI), **kwargs)
 
+        def end_headers(self):
+            self.send_header("Cache-Control", "no-store")  # always serve the files as edited
+            super().end_headers()
+
         def do_GET(self):
             url = urlparse(self.path)
             if url.path == "/api/preset":

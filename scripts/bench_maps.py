@@ -19,6 +19,8 @@ from slotwise.gridmap import parallel_aisles  # noqa: E402
 from slotwise.server import Inputs, run_compare  # noqa: E402
 from slotwise.sim import SimParams  # noqa: E402
 
+# Cross aisles are 2 m everywhere: a 1 m cross aisle between racks and a wall
+# counts as narrow (one picker at a time), which no real floor would choose.
 FLOORS = [  # (label, blocks, aisle width)
     ("1 block, 1 m aisles", 1, 1),
     ("2 blocks, 1 m aisles", 2, 1),
@@ -40,7 +42,7 @@ def main() -> None:
     inputs = Inputs(Path(a.data), a.cooc_orders, heldout=20_000)
     rows_out = []
     for label, blocks, width in FLOORS:
-        grid = parallel_aisles(blocks=blocks, aisle_width=width)
+        grid = parallel_aisles(blocks=blocks, aisle_width=width, cross_aisle=2)
         for strategy in a.strategies.split(","):
             for pickers in (int(x) for x in a.pickers.split(",")):
                 t = time.perf_counter()

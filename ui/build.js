@@ -12,7 +12,7 @@ const LABELS = {
   plan: "Plan", "3d": "3D replay", off: "Off", on: "On",
   1: "1×", 10: "10×", 30: "30×", 60: "60×",
 };
-const COLORS = { ".": "#e9ebe6", "#": "#c9ccc4", X: "#6b7177", D: "#16181a", narrow: "#f6d2b8", grid: "#d4d7d0" };
+const COLORS = { ".": "#e9ebe6", "#": "#c9ccc4", X: "#6b7177", D: "#16181a", narrow: "#f7e3d3", grid: "#d4d7d0" };
 
 const state = {
   rows: [], tool: "#", strategy: "cooccurrence", policy: "tsp", view: "plan",
