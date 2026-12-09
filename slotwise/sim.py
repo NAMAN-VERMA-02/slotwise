@@ -11,8 +11,9 @@ Congestion rules (narrow aisles, wide cross aisles):
   * Two pickers meeting head-on squeeze past each other, both losing
     ``pass_s`` seconds.
   * Cross-aisle and depot cells have no capacity limit.
-A picker stuck longer than ``max_block_s`` is moved anyway and counted in
-``forced_moves`` so a pathological jam can never hang the simulation.
+  * A picker held up longer than ``max_block_s`` squeezes past. Behind a
+    picker on a long pick this is a ``patience_pass``; anywhere else it is a
+    ``forced_move`` (a true jam), counted so a gridlock can never hang the run.
 """
 from dataclasses import dataclass, field
 
@@ -30,7 +31,7 @@ class SimParams:
     setup_s: int = 20
     pass_s: int = 4
     max_block_s: int = 120
-    shift_s: int = 4 * 3600
+    shift_s: int = 4 * 3600  # stop here even if orders remain
 
 
 @dataclass
@@ -74,13 +75,19 @@ class Result:
     distance: int = 0
     wait_s: int = 0
     forced_moves: int = 0
+    patience_passes: int = 0
+    active_s: int = 0  # picker-seconds spent working (idle pickers excluded)
+    ticks: int = 0
     heat: dict = field(default_factory=dict)  # cell -> picker-seconds spent there
     trace: list = field(default_factory=list)  # per tick: [x, y, state] per picker
 
 
 def simulate(layout: Layout, routes, n_pickers: int, params: SimParams = SimParams(),
              trace_s: int = 0) -> Result:
-    """Run one shift. ``routes`` is an iterator of (route, n_lines) per order."""
+    """Run until the order queue is empty or the shift ends.
+
+    ``routes`` yields (route, n_lines) per order; pickers pull from it in turn.
+    """
     routes = iter(routes)
     res = Result()
     pickers = [Picker() for _ in range(n_pickers)]
@@ -97,9 +104,13 @@ def simulate(layout: Layout, routes, n_pickers: int, params: SimParams = SimPara
 
     idle = [not start_order(p) for p in pickers]
     for tick in range(params.shift_s):
+        if all(idle):
+            break
+        res.ticks += 1
         for k, p in enumerate(pickers):
             if idle[k]:
                 continue
+            res.active_s += 1
             res.heat[p.cell] = res.heat.get(p.cell, 0) + 1
             if p.dwell > 0:
                 p.dwell -= 1
@@ -122,7 +133,13 @@ def _step(layout, params, pickers, k, target, occupied, res) -> None:
     p = pickers[k]
     other = occupied.get(target) if layout.is_narrow(target) else None
     if other is None or p.blocked >= params.max_block_s:
-        res.forced_moves += other is not None
+        if other is not None:
+            # shortcut: the passer takes over the cell's occupancy, so the passed
+            # picker is briefly invisible to others; fine while passes stay rare.
+            if pickers[other].dwell > 0:
+                res.patience_passes += 1
+            else:
+                res.forced_moves += 1
         _move(layout, p, k, target, occupied, res)
         return
     q = pickers[other]
