@@ -98,6 +98,7 @@ def run_compare(inputs: Inputs, rows, strategy="cooccurrence", policy="tsp",
     face_picks = np.bincount(plan[inputs.heldout.skus], minlength=grid.n_faces)
     load = np.round(255 * np.log1p(face_picks) / np.log1p(max(face_picks.max(), 1))).astype(int)
     return {"rows": grid.rows, "capacity": grid.capacity, "pickers": pickers, "orders": orders,
+            "pickS": SimParams().pick_s,
             "faceLoad": load.tolist(), "racks": grid.racks, "runs": runs}
 
 
