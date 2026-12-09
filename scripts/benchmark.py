@@ -118,8 +118,8 @@ def markdown(meta, static, aisles, gap, runs, moves) -> str:
                      f"| {r['distance_per_order_m']:.1f} | {r['wait_per_order_s']:.1f} | {r['makespan_h']:.2f} |")
     forced = sum(r["forced_moves"] for r in runs)
     passes = {f"{r['strategy']}/{r['policy']}/{r['pickers']}": r["patience_passes"] for r in runs if r["patience_passes"]}
-    lines += ["", f"True jams broken by the forced-move guard, all runs: {forced}. "
-              f"Patience passes (a picker held up over {meta['params']['max_block_s']} s behind a long pick squeezes past): "
+    lines += ["", f"Gridlocks broken by the forced-move guard, all runs: {forced}. "
+              f"Patience passes (a picker held up over {meta['params']['max_block_s']} s behind a long pick or queued behind one squeezes past): "
               + (", ".join(f"{k} {v}" for k, v in passes.items()) or "none") + "."]
     return "\n".join(lines) + "\n"
 

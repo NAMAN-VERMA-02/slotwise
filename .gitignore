@@ -5,3 +5,7 @@ node_modules/
 data/raw/
 data/smoke*/
 data/*.log
+.claude/
+.impeccable/
+PRODUCT.md
+DESIGN.md

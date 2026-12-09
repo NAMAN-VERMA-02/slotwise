@@ -11,9 +11,10 @@ Congestion rules (narrow aisles, wide cross aisles):
   * Two pickers meeting head-on squeeze past each other, both losing
     ``pass_s`` seconds.
   * Cross-aisle and depot cells have no capacity limit.
-  * A picker held up longer than ``max_block_s`` squeezes past. Behind a
-    picker on a long pick this is a ``patience_pass``; anywhere else it is a
-    ``forced_move`` (a true jam), counted so a gridlock can never hang the run.
+  * A picker held up longer than ``max_block_s`` behind a picker on a long
+    pick (or queued behind one) squeezes past: a ``patience_pass``.
+  * A picker stuck ten times that long counts as a ``forced_move`` (a true
+    gridlock) and moves anyway, so a jam can never hang the run.
 """
 from dataclasses import dataclass, field
 
@@ -132,14 +133,7 @@ def simulate(layout: Layout, routes, n_pickers: int, params: SimParams = SimPara
 def _step(layout, params, pickers, k, target, occupied, res) -> None:
     p = pickers[k]
     other = occupied.get(target) if layout.is_narrow(target) else None
-    if other is None or p.blocked >= params.max_block_s:
-        if other is not None:
-            # shortcut: the passer takes over the cell's occupancy, so the passed
-            # picker is briefly invisible to others; fine while passes stay rare.
-            if pickers[other].dwell > 0:
-                res.patience_passes += 1
-            else:
-                res.forced_moves += 1
+    if other is None:
         _move(layout, p, k, target, occupied, res)
         return
     q = pickers[other]
@@ -150,6 +144,17 @@ def _step(layout, params, pickers, k, target, occupied, res) -> None:
             s.dwell += params.pass_s
             s.order_wait += params.pass_s
             s.state = WAIT
+        return
+    # shortcut: a passer takes over the cell's occupancy, so the passed picker
+    # is briefly invisible to others; fine while passes stay rare.
+    held_up = q.dwell > 0 or q.blocked > 0  # on a long pick, or queued behind one
+    if held_up and p.blocked >= params.max_block_s:
+        res.patience_passes += 1
+        _move(layout, p, k, target, occupied, res)
+        return
+    if p.blocked >= 10 * params.max_block_s:  # should never happen: a true gridlock
+        res.forced_moves += 1
+        _move(layout, p, k, target, occupied, res)
         return
     p.blocked += 1
     p.order_wait += 1
