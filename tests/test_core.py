@@ -143,7 +143,7 @@ def test_clusters_keep_co_bought_skus_together():
     for group in ([0, 2, 4, 6], [1, 3, 5, 7]):
         for a, b in itertools.permutations(group, 2):
             cooc[a, b] = 10
-    clusters = cooccurrence_clusters(sparse.csr_matrix(cooc), np.ones(n), size=4)
+    clusters = cooccurrence_clusters(sparse.csr_matrix(cooc), np.ones(n), sizes=[4, 4])
     assert sorted(map(sorted, map(list, clusters))) == [[0, 2, 4, 6], [1, 3, 5, 7]]
 
 

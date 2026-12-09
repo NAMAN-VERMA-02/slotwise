@@ -35,10 +35,11 @@ def random_slotting(layout: Layout, n_skus: int, rng: np.random.Generator) -> np
     return _fill(layout, rng.permutation(n_skus), rng.permutation(layout.n_faces))
 
 
-def category_slotting(layout: Layout, departments: np.ndarray, aisles: np.ndarray) -> np.ndarray:
+def category_slotting(layout, departments: np.ndarray, aisles: np.ndarray) -> np.ndarray:
     """Like a store: walk the aisles in order, shelving one category after another."""
     sku_order = np.lexsort((aisles, departments))
-    return _fill(layout, sku_order, np.arange(layout.n_faces))
+    faces = np.arange(layout.n_faces) if isinstance(layout, Layout) else np.concatenate(zones(layout))
+    return _fill(layout, sku_order, faces)
 
 
 def abc_classes(velocity: np.ndarray, cuts=(0.80, 0.95)) -> np.ndarray:
@@ -59,18 +60,22 @@ def abc_slotting(layout: Layout, velocity: np.ndarray, rng: np.random.Generator)
 
 
 def cooccurrence_clusters(cooc: sparse.csr_matrix, velocity: np.ndarray,
-                          size: int) -> list[np.ndarray]:
-    """Greedy seed-and-grow clustering into groups of ``size`` SKUs.
+                          sizes: list[int]) -> list[np.ndarray]:
+    """Greedy seed-and-grow clustering into groups of the given sizes.
 
     Each cluster starts from the fastest unplaced SKU, then keeps adding the
     unplaced SKU with the most co-purchases with the cluster so far (velocity
     breaks ties, so SKUs with no co-purchase data still land sensibly).
     """
     n = len(velocity)
+    if n > sum(sizes):
+        raise ValueError(f"{n} SKUs do not fit in {sum(sizes)} slots")
     tie_break = velocity / (velocity.max() + 1.0)  # always < 1 co-purchase
     placed = np.zeros(n, dtype=bool)
     clusters = []
-    while not placed.all():
+    for size in sizes:
+        if placed.all():
+            break
         affinity = np.zeros(n)
         members = []
         for _ in range(min(size, n - placed.sum())):
@@ -84,19 +89,48 @@ def cooccurrence_clusters(cooc: sparse.csr_matrix, velocity: np.ndarray,
     return clusters
 
 
-def cooccurrence_slotting(layout: Layout, velocity: np.ndarray,
-                          cooc: sparse.csr_matrix) -> np.ndarray:
-    per_aisle = 2 * layout.bays * layout.capacity
-    if len(velocity) > per_aisle * layout.n_aisles:
-        raise ValueError(f"{len(velocity)} SKUs do not fit in the layout")
-    clusters = cooccurrence_clusters(cooc, velocity, per_aisle)
-    sku_order, face_order = [], []
-    for aisle, members in enumerate(clusters):  # aisle 0 is next to the depot
-        sku_order.append(members[np.argsort(-velocity[members], kind="stable")])
-        faces = np.arange(aisle * 2 * layout.bays, (aisle + 1) * 2 * layout.bays)
-        bay = faces % layout.bays
-        face_order.append(faces[np.argsort(bay, kind="stable")])  # front first, both sides
-    return _fill_grouped(layout, sku_order, face_order)
+def zones(layout) -> list[np.ndarray]:
+    """Faces grouped by the aisle they are picked from, nearest aisle first,
+    each zone's faces ordered front (nearest the depot) to back.
+
+    On the analytic layout a zone is an aisle. On a custom grid map it is a
+    connected run of pick cells, so any corridor lined with racks counts.
+    """
+    dist = layout.face_depot_distance()
+    if isinstance(layout, Layout):
+        groups = [np.arange(a * 2 * layout.bays, (a + 1) * 2 * layout.bays) for a in range(layout.n_aisles)]
+    else:
+        groups = _access_components(layout)
+    groups = [g[np.argsort(dist[g], kind="stable")] for g in groups]
+    return sorted(groups, key=lambda g: dist[g].min())
+
+
+def _access_components(grid) -> list[np.ndarray]:
+    by_cell: dict = {}
+    for face, cell in enumerate(grid.access):
+        by_cell.setdefault(cell, []).append(face)
+    seen, groups = set(), []
+    for start in by_cell:
+        if start in seen:
+            continue
+        seen.add(start)
+        stack, faces = [start], []
+        while stack:
+            x, y = stack.pop()
+            faces += by_cell[(x, y)]
+            for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if n in by_cell and n not in seen:
+                    seen.add(n)
+                    stack.append(n)
+        groups.append(np.array(sorted(faces)))
+    return groups
+
+
+def cooccurrence_slotting(layout, velocity: np.ndarray, cooc: sparse.csr_matrix) -> np.ndarray:
+    groups = zones(layout)  # zone 0 is next to the depot
+    clusters = cooccurrence_clusters(cooc, velocity, [len(g) * layout.capacity for g in groups])
+    sku_order = [m[np.argsort(-velocity[m], kind="stable")] for m in clusters]
+    return _fill_grouped(layout, sku_order, groups[:len(clusters)])
 
 
 def _fill_grouped(layout: Layout, sku_groups, face_groups) -> np.ndarray:
