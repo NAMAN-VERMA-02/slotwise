@@ -33,6 +33,16 @@ class SimParams:
     pass_s: int = 4
     max_block_s: int = 120
     shift_s: int = 4 * 3600  # stop here even if orders remain
+    # Collision re-routing (custom grid maps only): after ``reroute_after_s``
+    # blocked, look for a detour around occupied narrow cells and take it if
+    # its extra metres cost less than the expected wait.
+    reroute: bool = False
+    reroute_after_s: int = 2
+    # Electric pick cart, assumed values: traction per metre, the extra draw of
+    # pulling away from a stop, and the always-on draw (scanner, display, BMS).
+    move_wh_per_m: float = 0.07
+    start_wh: float = 0.02
+    idle_w: float = 20.0
 
 
 @dataclass
@@ -46,6 +56,8 @@ class Picker:
     order_wait: int = 0
     order_lines: int = 0
     order_dist: int = 0
+    order_starts: int = 0
+    rerouted: bool = False  # one detour per blocked spell
 
     @property
     def cell(self):
@@ -56,10 +68,9 @@ class Picker:
         return self.cells[self.i + 1] if self.i + 1 < len(self.cells) else None
 
 
-def expand(layout: Layout, route: list[Stop], params: SimParams):
+def expand(layout, route: list[Stop], params: SimParams):
     """Turn a stop list into per-metre cells and per-cell dwell times."""
-    x0 = layout.depot[0] * layout.pitch
-    cells, dwell = [(x0, layout.depot[1])], [params.setup_s]
+    cells, dwell = [layout.cell(route[0][0])], [params.setup_s]
     for (p, _), (q, lines) in zip(route, route[1:]):
         steps = layout.walk(p, q)
         if steps:
@@ -75,6 +86,8 @@ class Result:
     lines: int = 0
     distance: int = 0
     wait_s: int = 0
+    starts: int = 0  # pull-aways from a standstill, for the energy model
+    reroutes: int = 0
     forced_moves: int = 0
     patience_passes: int = 0
     active_s: int = 0  # picker-seconds spent working (idle pickers excluded)
@@ -88,6 +101,8 @@ def simulate(layout: Layout, routes, n_pickers: int, params: SimParams = SimPara
     """Run until the order queue is empty or the shift ends.
 
     ``routes`` yields (route, n_lines) per order; pickers pull from it in turn.
+    A route may also be a function of the picker's current cell, so on grid
+    maps each order starts where the picker dropped the last one.
     """
     routes = iter(routes)
     res = Result()
@@ -98,9 +113,10 @@ def simulate(layout: Layout, routes, n_pickers: int, params: SimParams = SimPara
         nxt = next(routes, None)
         if nxt is None:
             return False
-        p.cells, p.dwell_at = expand(layout, nxt[0], params)
+        route = nxt[0](p.cell if p.cells else layout.depot) if callable(nxt[0]) else nxt[0]
+        p.cells, p.dwell_at = expand(layout, route, params)
         p.i, p.dwell, p.state = 0, p.dwell_at[0], SETUP
-        p.order_wait, p.order_lines, p.order_dist = 0, nxt[1], 0
+        p.order_wait, p.order_lines, p.order_dist, p.order_starts = 0, nxt[1], 0, 0
         return True
 
     idle = [not start_order(p) for p in pickers]
@@ -122,6 +138,7 @@ def simulate(layout: Layout, routes, n_pickers: int, params: SimParams = SimPara
                 res.wait_s += p.order_wait
                 res.lines += p.order_lines
                 res.distance += p.order_dist
+                res.starts += p.order_starts
                 idle[k] = not start_order(p)
                 continue
             _step(layout, params, pickers, k, target, occupied, res)
@@ -152,6 +169,10 @@ def _step(layout, params, pickers, k, target, occupied, res) -> None:
         res.patience_passes += 1
         _move(layout, p, k, target, occupied, res)
         return
+    if (params.reroute and p.blocked >= params.reroute_after_s and not p.rerouted
+            and hasattr(layout, "path") and _reroute(layout, p, q, occupied)):
+        res.reroutes += 1
+        return
     if p.blocked >= 10 * params.max_block_s:  # should never happen: a true gridlock
         res.forced_moves += 1
         _move(layout, p, k, target, occupied, res)
@@ -168,8 +189,39 @@ def _move(layout, p, k, target, occupied, res, swap_with=None) -> None:
         occupied.pop(target, None)
     if layout.is_narrow(target):
         occupied[target] = k
+    if p.state != MOVE:
+        p.order_starts += 1
     p.i += 1
     p.blocked = 0
+    p.rerouted = False
     p.order_dist += 1
     p.dwell = p.dwell_at[p.i]
     p.state = PICK if p.dwell else MOVE
+
+
+def _reroute(layout, p: Picker, q: Picker, occupied: dict) -> bool:
+    """Splice a detour to the next stop around occupied narrow cells.
+
+    Taken only when the detour's extra metres (1 s each) beat the expected
+    wait: the blocker's remaining dwell, or, if it is itself stuck, the time
+    this picker has already waited (jams tend to persist).
+    """
+    p.rerouted = True
+    j = next((k for k in range(p.i + 1, len(p.cells)) if p.dwell_at[k]), len(p.cells) - 1)
+    goal = p.cells[j]
+    blocked = frozenset(c for c in occupied if c != p.cell)
+    if goal in blocked:
+        return False
+    detour = layout.path(p.cell, goal, blocked)
+    expected_wait = q.dwell + 1 if q.dwell else p.blocked
+    if detour is None or len(detour) - (j - p.i) >= expected_wait:
+        return False
+    p.cells[p.i + 1:j + 1] = detour
+    p.dwell_at[p.i + 1:j + 1] = [0] * (len(detour) - 1) + [p.dwell_at[j]]
+    return True
+
+
+def energy_wh(res: Result, params: SimParams) -> float:
+    """Cart energy for the completed orders under the assumed cart model."""
+    return (params.move_wh_per_m * res.distance + params.start_wh * res.starts
+            + params.idle_w / 3600 * res.active_s)
