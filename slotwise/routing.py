@@ -114,6 +114,15 @@ def _tour_cost(d: list[list[int]], tour: list[int]) -> int:
     return sum(d[a][b] for a, b in zip(tour, tour[1:] + tour[:1]))
 
 
+def _nearest_neighbour(d: list[list[int]]) -> list[int]:
+    tour, left = [0], set(range(1, len(d)))
+    while left:
+        nxt = min(left, key=lambda j: (d[tour[-1]][j], j))
+        tour.append(nxt)
+        left.remove(nxt)
+    return tour
+
+
 def tsp(layout: Layout, picks: dict[Point, int]) -> list[Stop]:
     if not picks:
         return [(layout.depot, 0), (layout.depot, 0)]
@@ -151,3 +160,34 @@ def exact_length(layout: Layout, picks: dict[Point, int]) -> int:
 
 
 POLICIES = {"s_shape": s_shape, "largest_gap": largest_gap, "tsp": tsp}
+
+
+def grid_route(grid, start, picks: dict, policy: str = "tsp") -> list[Stop]:
+    """Route on any GridMap: from ``start`` through every pick, ending at the
+    drop point nearest the last pick (so pickers drop where it is cheapest).
+
+    policy "nearest" is the greedy nearest-neighbour baseline; "tsp" improves
+    it with 2-opt and then picks the tour direction that ends best.
+    """
+    nodes = [start] + list(picks)
+    d = [[grid.dist(p, q) for q in nodes] for p in nodes]
+    tour = _nearest_neighbour(d)
+    if policy == "tsp":
+        tour = _two_opt(d, tour)
+    elif policy != "nearest":
+        raise ValueError(f"unknown grid policy {policy!r}")
+    candidates = [tour[1:], tour[1:][::-1]] if policy == "tsp" else [tour[1:]]
+
+    def cost(order):
+        if not order:
+            return grid.dist(start, grid.nearest_drop(start))
+        walk = d[0][order[0]] + sum(d[a][b] for a, b in zip(order, order[1:]))
+        return walk + grid.dist(nodes[order[-1]], grid.nearest_drop(nodes[order[-1]]))
+
+    order = min(candidates, key=cost)
+    last = nodes[order[-1]] if order else start
+    stops = [(nodes[i], picks[nodes[i]]) for i in order]
+    return [(start, 0)] + stops + [(grid.nearest_drop(last), 0)]
+
+
+GRID_POLICIES = ("nearest", "tsp")
