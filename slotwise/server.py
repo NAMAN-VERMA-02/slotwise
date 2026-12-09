@@ -74,7 +74,13 @@ def build_grid(rows: list[str], n_skus: int) -> GridMap:
 
 
 def run_compare(inputs: Inputs, rows, strategy="cooccurrence", policy="tsp",
-                pickers=8, orders=120) -> dict:
+                pickers=8, orders=120, shuffle: int = 0) -> dict:
+    """Pick the same held-out orders with re-routing off and on.
+
+    ``shuffle`` > 0 changes the order the pickers take them in (the set of
+    orders stays the same), so repeated runs measure how much of a difference
+    is just traffic luck.
+    """
     if strategy not in STRATEGIES:
         raise MapError(f"strategy must be one of {', '.join(STRATEGIES)}")
     if policy not in GRID_POLICIES:
@@ -83,8 +89,11 @@ def run_compare(inputs: Inputs, rows, strategy="cooccurrence", policy="tsp",
     orders = int(np.clip(int(orders), 1, min(LIMITS["orders"], len(inputs.heldout))))
     grid = build_grid(rows, inputs.catalog.n)
     plan = inputs.plan(grid, strategy)
-    picks = [pick_counts(grid, plan[inputs.heldout[i]]) for i in inputs.queue[:orders]]
-    lines = [len(inputs.heldout[i]) for i in inputs.queue[:orders]]
+    chosen = inputs.queue[:orders]
+    if shuffle:
+        chosen = np.random.default_rng(shuffle).permutation(chosen)
+    picks = [pick_counts(grid, plan[inputs.heldout[i]]) for i in chosen]
+    lines = [len(inputs.heldout[i]) for i in chosen]
     runs = {}
     for name, reroute in (("off", False), ("on", True)):
         params = SimParams(shift_s=12 * 3600, reroute=reroute)

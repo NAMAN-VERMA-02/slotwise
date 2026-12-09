@@ -61,40 +61,49 @@ def test_two_opt_is_never_worse_than_greedy():
         assert route_length(grid, grid_route(grid, grid.depot, picks, "tsp")) <= greedy
 
 
-def two_aisle_jam():
-    """Two narrow aisles; every order picks deep in the left one, so the
-    second picker can either queue behind the first or go round the right one."""
-    rows = ["D....",
-            "#.#.#",
-            "#.#.#",
-            "#.#.#",
-            "#.#.#",
-            "....."]
-    grid = GridMap(rows)
-    deep = grid.racks.index((0, 4))  # access (1, 4), deep in the left aisle
-    mid = grid.racks.index((0, 2))
-    return grid, [mid, deep]
+TWO_AISLES = GridMap(["D....",
+                      "#.#.#",
+                      "#.#.#",
+                      "#.#.#",
+                      "#.#.#",
+                      "....."])
 
 
-def run(grid, faces, reroute, pickers=2, orders=6):
-    picks = pick_counts(grid, faces)
-    routes = [(lambda start, p=picks: grid_route(grid, start, p, "tsp"), len(faces))] * orders
-    return simulate(grid, routes, pickers, SimParams(pick_s=30, shift_s=10_000, reroute=reroute))
+def blocked_picker_runs(reroute: bool):
+    """Picker 0 stops for a long pick in the left aisle. Picker 1 follows it in,
+    heading deeper into the same aisle, and also has a pick in the right aisle."""
+    D = TWO_AISLES.depot
+    first = [(D, 0), ((1, 2), 3), (D, 0)]
+    second = [(D, 0), ((1, 4), 1), ((3, 2), 1), (D, 0)]
+    params = SimParams(pick_s=20, shift_s=5_000, reroute=reroute)
+    res = simulate(TWO_AISLES, [(first, 3), (second, 2)], 2, params)
+    return res, params
 
 
-def test_rerouting_cuts_waiting_when_a_detour_exists():
-    grid, faces = two_aisle_jam()
-    off, on = run(grid, faces, False), run(grid, faces, True)
-    assert off.orders == on.orders == 6
-    assert on.reroutes > 0
+def test_blocked_picker_does_its_other_pick_first():
+    (off, p), (on, _) = blocked_picker_runs(False), blocked_picker_runs(True)
+    assert off.orders == on.orders == 2 and on.reroutes == 1
     assert on.wait_s < off.wait_s
-    assert on.ticks <= off.ticks
+    assert on.ticks < off.ticks
+    assert energy_wh(on, p) <= energy_wh(off, p)  # never trades electricity for time
+
+
+def test_a_detour_that_costs_energy_is_refused():
+    """Picker 1 waits ~30 s behind a pick. Going round the right aisle (8 m
+    extra) would save ~22 s, but 8 m of traction costs more than 30 s of
+    standing, so the do-no-harm rule keeps it waiting."""
+    D = TWO_AISLES.depot
+    first = [(D, 0), ((1, 2), 1), (D, 0)]
+    second = [(D, 0), ((1, 4), 1), (D, 0)]
+    params = SimParams(pick_s=30, shift_s=5_000, reroute=True)
+    res = simulate(TWO_AISLES, [(first, 1), (second, 1)], 2, params)
+    assert res.orders == 2 and res.reroutes == 0
+    looser = SimParams(pick_s=30, shift_s=5_000, reroute=True, move_wh_per_m=0.0)
+    assert simulate(TWO_AISLES, [(first, 1), (second, 1)], 2, looser).reroutes == 1
 
 
 def test_energy_counts_distance_stops_and_idle_draw():
-    grid, faces = two_aisle_jam()
-    res = run(grid, faces, False, pickers=1, orders=1)
-    p = SimParams()
+    res, p = blocked_picker_runs(False)
     expected = p.move_wh_per_m * res.distance + p.start_wh * res.starts + p.idle_w / 3600 * res.active_s
     assert energy_wh(res, p) == pytest.approx(expected)
-    assert res.starts >= 2  # leaves the depot, leaves each pick
+    assert res.starts >= 4  # each picker leaves the depot and each pick
