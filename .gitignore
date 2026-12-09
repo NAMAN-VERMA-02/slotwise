@@ -1,5 +1,7 @@
-data/raw/
-__pycache__/
 *.pyc
 .pytest_cache/
+__pycache__/
 node_modules/
+data/raw/
+data/smoke*/
+data/*.log

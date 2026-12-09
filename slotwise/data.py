@@ -58,11 +58,18 @@ def load_orders(raw: Path, split: str, catalog: Catalog) -> Orders:
     lines = pd.read_csv(raw / f"order_products__{split}.csv",
                         usecols=["order_id", "product_id"],
                         dtype={"order_id": np.int32, "product_id": np.int32})
-    lines = lines.sort_values("order_id", kind="stable")
-    sku = np.searchsorted(catalog.product_ids, lines.product_id.to_numpy())
-    order_ids, starts = np.unique(lines.order_id.to_numpy(), return_index=True)
-    offsets = np.append(starts, len(lines))
-    return Orders(order_ids, offsets, sku.astype(np.int32))
+    order = lines.order_id.to_numpy()
+    product = lines.product_id.to_numpy()
+    del lines
+    if (order[1:] < order[:-1]).any():  # the release files are sorted; keep memory low if so
+        idx = np.argsort(order, kind="stable")
+        order, product = order[idx], product[idx]
+    lut = np.full(catalog.product_ids.max() + 1, -1, dtype=np.int32)
+    lut[catalog.product_ids] = np.arange(catalog.n, dtype=np.int32)
+    sku = lut[product]
+    order_ids, starts = np.unique(order, return_index=True)
+    offsets = np.append(starts, len(order))
+    return Orders(order_ids, offsets, sku)
 
 
 def velocity(orders: Orders, n_skus: int) -> np.ndarray:
@@ -70,13 +77,23 @@ def velocity(orders: Orders, n_skus: int) -> np.ndarray:
     return np.bincount(orders.skus, minlength=n_skus)
 
 
-def cooccurrence(orders: Orders, n_skus: int) -> sparse.csr_matrix:
-    """How many orders contain each pair of SKUs (diagonal zeroed)."""
-    rows = np.repeat(np.arange(len(orders)), np.diff(orders.offsets))
+def cooccurrence(orders: Orders, n_skus: int, min_count: int = 2) -> sparse.csr_matrix:
+    """How many orders contain each pair of SKUs.
+
+    The diagonal and pairs seen fewer than ``min_count`` times are dropped:
+    one-off pairs are noise and would otherwise dominate memory.
+    """
+    rows = np.repeat(np.arange(len(orders), dtype=np.int32), np.diff(orders.offsets))
     x = sparse.csr_matrix((np.ones(len(rows), np.float32), (rows, orders.skus)),
                           shape=(len(orders), n_skus))
+    del rows
     x.data[:] = 1  # a product listed twice in one order still counts once
     c = (x.T @ x).tocsr()
-    c.setdiag(0)
+    del x
+    # Zero in place (setdiag would copy the whole matrix).
+    c.data[c.data < min_count] = 0
+    for sku in range(n_skus):
+        row = slice(c.indptr[sku], c.indptr[sku + 1])
+        c.data[row][c.indices[row] == sku] = 0
     c.eliminate_zeros()
     return c
