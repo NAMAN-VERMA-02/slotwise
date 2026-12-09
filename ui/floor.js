@@ -27,9 +27,9 @@ export class Floor {
     this.scene = new THREE.Scene();
     this.center = new THREE.Vector3(this.width / 2, 0, -layout.length / 2);
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -500, 500);
-    this.camera.position.set(this.center.x - 40, 52, this.center.z + 46);
+    this.camera.position.set(this.center.x - 26, 70, this.center.z + 38);
     this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.target.copy(this.center);
+    this.controls.target.copy(this.center).add(new THREE.Vector3(-3, 0, 4));
     this.controls.enableDamping = true;
     this.controls.maxPolarAngle = Math.PI / 2.4;
     this.controls.minZoom = 0.6;
@@ -62,8 +62,8 @@ export class Floor {
   buildRacks() {
     const { aisles, bays, pitch } = this.layout;
     const count = aisles * 2 * bays;
-    const geo = new THREE.BoxGeometry(0.9, 2.2, 0.96);
-    geo.translate(0, 1.1, 0);
+    const geo = new THREE.BoxGeometry(0.9, 1.1, 0.96);
+    geo.translate(0, 0.55, 0);
     this.racks = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), count);
     const m = new THREE.Matrix4();
     for (let face = 0; face < count; face++) {
@@ -82,8 +82,7 @@ export class Floor {
   setFaceLoad(load) {
     const c = new THREE.Color();
     load.forEach((v, face) => {
-      const t = Math.sqrt(v / 255); // sqrt so the long tail stays visible
-      this.racks.setColorAt(face, c.copy(RACK).lerp(INK, 0.85 * t));
+      this.racks.setColorAt(face, c.copy(RACK).lerp(INK, 0.9 * (v / 255)));
     });
     this.racks.instanceColor.needsUpdate = true;
   }
@@ -137,8 +136,8 @@ export class Floor {
   }
 
   setPickerCount(n) {
-    const body = new THREE.CapsuleGeometry(0.34, 0.9, 4, 12);
-    body.translate(0, 0.8, 0);
+    const body = new THREE.CapsuleGeometry(0.62, 1.2, 4, 16);
+    body.translate(0, 1.2, 0);
     while (this.pickers.length < n) {
       const mesh = new THREE.Mesh(body, new THREE.MeshLambertMaterial({ color: PICKER.move }));
       this.scene.add(mesh);
@@ -158,7 +157,7 @@ export class Floor {
 
   resize(w, h) {
     this.renderer.setSize(w, h, false);
-    const span = Math.max(this.width, this.layout.length) * 0.62;
+    const span = Math.max(this.width, this.layout.length) * 0.6;
     const aspect = w / h;
     Object.assign(this.camera, { left: -span * aspect, right: span * aspect, top: span, bottom: -span });
     this.camera.updateProjectionMatrix();
