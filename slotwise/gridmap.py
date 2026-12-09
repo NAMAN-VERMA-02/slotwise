@@ -123,6 +123,22 @@ class GridMap:
     def _bfs(self, src: Cell) -> np.ndarray:
         return _bfs_cached(self, src)
 
+    def distances(self, src: Cell, blocked: frozenset) -> np.ndarray:
+        """BFS distances from src that avoid ``blocked`` cells (-1 = unreachable)."""
+        if not blocked:
+            return self._bfs(src)
+        dist = np.full((self.h, self.w), -1, dtype=np.int32)
+        dist[src[1], src[0]] = 0
+        frontier = deque([src])
+        while frontier:
+            x, y = frontier.popleft()
+            for dx, dy in STEPS:
+                n = (x + dx, y + dy)
+                if self.walkable(*n) and dist[n[1], n[0]] < 0 and n not in blocked:
+                    dist[n[1], n[0]] = dist[y, x] + 1
+                    frontier.append(n)
+        return dist
+
     def path(self, p: Cell, q: Cell, blocked: frozenset = frozenset()) -> list[Cell] | None:
         """BFS shortest path avoiding ``blocked`` cells; None if there is none.
 

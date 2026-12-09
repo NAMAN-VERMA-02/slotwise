@@ -34,10 +34,12 @@ class SimParams:
     max_block_s: int = 120
     shift_s: int = 4 * 3600  # stop here even if orders remain
     # Collision re-routing (custom grid maps only): after ``reroute_after_s``
-    # blocked, and again at doubling intervals, look for a detour around
-    # occupied narrow cells; take it if its extra metres beat the expected wait.
+    # blocked, and again at doubling intervals, re-plan the rest of the order
+    # around occupied narrow cells (other picks first, or a detour) and take
+    # the new plan if it finishes sooner than waiting.
     reroute: bool = False
     reroute_after_s: int = 2
+    lookahead_cells: int = 30  # how far ahead oncoming pickers are seen
     # Electric pick cart, assumed values: traction per metre, the extra draw of
     # pulling away from a stop, and the always-on draw (scanner, display, BMS).
     move_wh_per_m: float = 0.07
@@ -57,7 +59,8 @@ class Picker:
     order_lines: int = 0
     order_dist: int = 0
     order_starts: int = 0
-    next_try: int = 0  # blocked seconds at which to look for a detour again
+    next_try: int = 0  # blocked seconds at which to re-plan again
+    checked_at: int = -1  # path index of the last head-on look-ahead
 
     @property
     def cell(self):
@@ -115,7 +118,7 @@ def simulate(layout: Layout, routes, n_pickers: int, params: SimParams = SimPara
             return False
         route = nxt[0](p.cell if p.cells else layout.depot) if callable(nxt[0]) else nxt[0]
         p.cells, p.dwell_at = expand(layout, route, params)
-        p.i, p.dwell, p.state = 0, p.dwell_at[0], SETUP
+        p.i, p.dwell, p.state, p.checked_at = 0, p.dwell_at[0], SETUP, -1
         p.order_wait, p.order_lines, p.order_dist, p.order_starts = 0, nxt[1], 0, 0
         return True
 
@@ -149,6 +152,9 @@ def simulate(layout: Layout, routes, n_pickers: int, params: SimParams = SimPara
 
 def _step(layout, params, pickers, k, target, occupied, res) -> None:
     p = pickers[k]
+    if params.reroute and _avoid_head_on(layout, params, pickers, p, target, occupied):
+        res.reroutes += 1
+        return
     other = occupied.get(target) if layout.is_narrow(target) else None
     if other is None:
         _move(layout, p, k, target, occupied, res)
@@ -170,7 +176,9 @@ def _step(layout, params, pickers, k, target, occupied, res) -> None:
         _move(layout, p, k, target, occupied, res)
         return
     if params.reroute and hasattr(layout, "path") and p.blocked >= max(p.next_try, params.reroute_after_s):
-        if _reroute(layout, p, q, occupied):
+        blocked = frozenset(c for c in occupied if c != p.cell)
+        expected_wait = q.dwell + 1 if q.dwell else p.blocked
+        if _reroute(layout, p, blocked, expected_wait):
             res.reroutes += 1
             return
         # Look again at 2, 4, 8, ... s: the longer the wait, the longer a detour may be.
@@ -201,25 +209,95 @@ def _move(layout, p, k, target, occupied, res, swap_with=None) -> None:
     p.state = PICK if p.dwell else MOVE
 
 
-def _reroute(layout, p: Picker, q: Picker, occupied: dict) -> bool:
-    """Splice a detour to the next stop around occupied narrow cells.
+def _avoid_head_on(layout, params, pickers, p: Picker, target, occupied) -> bool:
+    """Before entering a narrow aisle, look ahead for oncoming pickers.
 
-    Taken only when the detour's extra metres (1 s each) beat the expected
-    wait: the blocker's remaining dwell, or, if it is itself stuck, the time
-    this picker has already waited (jams tend to persist).
+    If another picker already in a narrow aisle will pass through ``target``
+    within its next ``lookahead_cells`` steps, the two would meet head-on. Try
+    a plan that avoids those cells (other picks first, or another aisle) and
+    take it if it beats the squeeze: ``pass_s`` lost by each of the two.
+    Checked once per aisle entry.
     """
-    j = next((k for k in range(p.i + 1, len(p.cells)) if p.dwell_at[k]), len(p.cells) - 1)
-    goal = p.cells[j]
-    blocked = frozenset(c for c in occupied if c != p.cell)
-    if goal in blocked:
+    if not hasattr(layout, "path") or p.checked_at == p.i:
         return False
-    detour = layout.path(p.cell, goal, blocked)
-    expected_wait = q.dwell + 1 if q.dwell else p.blocked
-    if detour is None or len(detour) - (j - p.i) >= expected_wait:
+    if not layout.is_narrow(target) or layout.is_narrow(p.cell):
         return False
-    p.cells[p.i + 1:j + 1] = detour
-    p.dwell_at[p.i + 1:j + 1] = [0] * (len(detour) - 1) + [p.dwell_at[j]]
+    p.checked_at = p.i
+    ahead = params.lookahead_cells
+    intents = set()
+    for r in pickers:
+        if r is p or not r.cells or not layout.is_narrow(r.cell):
+            continue
+        upcoming = r.cells[r.i:r.i + ahead]
+        if target in upcoming:
+            intents.update(c for c in upcoming if layout.is_narrow(c))
+    if not intents:
+        return False
+    blocked = frozenset(intents | set(occupied)) - {p.cell}
+    return _reroute(layout, p, blocked, expected_wait=2 * params.pass_s)
+
+
+def _reroute(layout, p: Picker, blocked: frozenset, expected_wait: int) -> bool:
+    """Re-plan the rest of a picker's order around current traffic.
+
+    The remaining picks are re-sequenced (nearest neighbour + 2-opt, the drop
+    point stays last) using distances that avoid the ``blocked`` cells, so a
+    picker can do its other picks first and come back, or take a detour. The
+    new plan is taken only if it finishes sooner than the old one plus
+    ``expected_wait``.
+    """
+    rest = range(p.i + 1, len(p.cells))
+    picks = [(p.cells[k], p.dwell_at[k]) for k in rest if p.dwell_at[k] and k < len(p.cells) - 1]
+    drop = p.cells[-1]
+    here = layout.distances(p.cell, blocked)
+    nodes = [p.cell] + [c for c, _ in picks] + [drop]
+    big = 10 ** 6  # unreachable right now
+    first = [0] + [int(here[c[1], c[0]]) if here[c[1], c[0]] >= 0 else big for c in nodes[1:]]
+    d = [first] + [[layout.dist(a, b) for b in nodes] for a in nodes[1:]]
+    order = _open_tour(d)
+    new_cost = sum(d[a][b] for a, b in zip(order, order[1:])) + sum(w for _, w in picks)
+    old_cost = (len(p.cells) - 1 - p.i) + sum(w for _, w in picks) + expected_wait
+    if new_cost >= min(old_cost, big):
+        return False
+    cells, dwell, here_dwell = [], [], 0
+    for leg, (a, b) in enumerate(zip(order, order[1:])):
+        steps = layout.path(nodes[a], nodes[b], blocked) if leg == 0 else layout.walk(nodes[a], nodes[b])
+        cells += steps
+        dwell += [0] * len(steps)
+        if 0 < b < len(nodes) - 1:
+            if dwell:  # several picks on one cell simply add up
+                dwell[-1] += picks[b - 1][1]
+            else:  # a pick right where the picker stands
+                here_dwell += picks[b - 1][1]
+    if not cells:
+        return False
+    assert sum(dwell) + here_dwell == sum(w for _, w in picks), "re-plan lost a pick"
+    p.cells[p.i + 1:] = cells
+    p.dwell_at[p.i + 1:] = dwell
+    if here_dwell:
+        p.dwell, p.state = here_dwell, PICK
     return True
+
+
+def _open_tour(d: list[list[int]]) -> list[int]:
+    """Visit nodes 1..n-2 from node 0, ending at node n-1: greedy, then 2-opt."""
+    n = len(d)
+    tour, left = [0], set(range(1, n - 1))
+    while left:
+        nxt = min(left, key=lambda j: (d[tour[-1]][j], j))
+        tour.append(nxt)
+        left.remove(nxt)
+    tour.append(n - 1)
+    improved = True
+    while improved:
+        improved = False
+        for i in range(1, n - 2):
+            for j in range(i + 1, n - 1):
+                a, b, c, e = tour[i - 1], tour[i], tour[j], tour[j + 1]
+                if d[a][c] + d[b][e] < d[a][b] + d[c][e]:
+                    tour[i:j + 1] = tour[i:j + 1][::-1]
+                    improved = True
+    return tour
 
 
 def energy_wh(res: Result, params: SimParams) -> float:
