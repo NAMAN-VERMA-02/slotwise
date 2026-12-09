@@ -2,15 +2,52 @@
 
 A warehouse digital twin that replays **real Instacart orders**. A slotting agent decides where 49,688 products live on a 20-aisle pick floor; picker agents walk the routes, pick, and get in each other's way in narrow aisles. The benchmark answers one question with measured numbers: *how much does smarter slotting actually save, and what happens to that saving when the floor gets busy?*
 
-![slotwise replay UI](docs/ui.png)
+![slotwise replay UI: the 20-aisle floor with co-occurrence slotting, live KPIs and the benchmark table](docs/ui.png)
 
 **The short answer** (from [`results/benchmark.md`](results/benchmark.md), 20,000 held-out orders):
 
 - Co-occurrence slotting cuts walking per order by **61%** versus random (306 m to 119 m with TSP routing) and by 25% versus ABC velocity slotting.
 - With one picker that becomes **170 picks per picker-hour vs 92** for random slotting.
 - But packing what sells together into the same few aisles also packs the pickers together. At 16 pickers the congestion wait per order goes from 14 s (random) to **114 s**, and co-occurrence ends up **level with ABC** (113 vs 116 picks/h). The best slotting for one picker is not the best slotting for a busy floor.
+- You can draw your own floor (aisle widths, cross aisles, walls, drop points) and watch the agents on it. On a busy floor, layout beats clever routing: two extra cross aisles lift co-occurrence from 111 to 127 picks/h and cut cart energy 17%, while collision re-routing only helps when traffic is already spread out ([`results/maps.md`](results/maps.md)).
 
-RESULTS_PLACEHOLDER
+## Results
+
+All numbers below are copied from files the scripts write: [`results/benchmark.md`](results/benchmark.md) (`scripts/benchmark.py`) and [`results/maps.md`](results/maps.md) (`scripts/bench_maps.py`).
+
+**Walking distance per held-out order, one picker (metres; 20,000 orders, 95% CI within ±2.6 m):**
+
+| slotting | S-shape | largest gap | TSP (2-opt) | aisles visited / order |
+|---|---|---|---|---|
+| random | 409.5 | 322.7 | 305.9 | 7.54 |
+| category | 307.7 | 257.9 | 242.5 | 5.31 |
+| abc | 245.2 | 190.4 | 159.5 | 5.06 |
+| cooccurrence | 148.1 | 135.4 | 119.0 | 2.98 |
+
+**Picks per picker-hour as the floor gets busier (TSP routing, the same 800 held-out orders in every run):**
+
+| slotting | 1 picker | 4 | 8 | 16 | congestion wait at 16, s / order |
+|---|---|---|---|---|---|
+| random | 91.6 | 91.1 | 90.3 | 88.8 | 14.3 |
+| category | 107.2 | 105.8 | 104.2 | 100.6 | 24.7 |
+| abc | 144.0 | 138.3 | 130.9 | 115.6 | 68.1 |
+| cooccurrence | 170.4 | 155.8 | 141.0 | 113.0 | 114.1 |
+
+Co-occurrence's lead shrinks from +18% over ABC at one picker to a tie at sixteen, because it concentrates the traffic in the aisles next to the depot. The full table (all three routing policies) is in `results/benchmark.md`.
+
+**Routing quality.** On 300 held-out orders with 3 to 10 pick points, 2-opt TSP was exactly optimal in 98.3% of orders (checked against Held-Karp), mean gap 0.05%, worst 4.4%.
+
+**Custom floors at 16 pickers** (co-occurrence slotting, TSP, 400 held-out orders; `results/maps.md`):
+
+| floor (same 1,600 rack cells) | floor area m² | picks / picker-h | wait s / order | Wh / order |
+|---|---|---|---|---|
+| 1 block, 1 m aisles | 2,640 | 111.3 | 120.8 | 10.30 |
+| 3 blocks, 1 m aisles | 2,880 | 127.3 | 97.2 | 8.53 |
+| 1 block, 2 m aisles | 3,520 | 161.0 | 0.0 | 10.49 |
+
+Two extra cross aisles (+9% floor area) cut both waiting and cart energy; 2 m aisles remove congestion completely for +33% area.
+
+**Collision re-routing is not a free win.** With ABC slotting (traffic spread out) it cuts congestion wait by 11 to 31% on every 1 m-aisle floor (3 blocks, 16 pickers: 37.3 to 28.1 s per order) for about 3% more walking and 2 to 3% more energy. With co-occurrence slotting at 16 pickers it makes things worse (wait +38 to +75%): every detour leads into another hot aisle next to the depot. Two other ideas were tried and dropped because they lost: detours alone (no change on single-block floors, where going round an aisle costs ~40 m) and yielding at the aisle mouth instead of squeezing past (wait doubled: a 4 s squeeze is cheaper than waiting for an aisle to clear).
 
 ## How it works
 
@@ -30,6 +67,9 @@ flowchart LR
     A --> B[benchmark<br/>results/benchmark.md]
     A --> U[trace export<br/>ui/data/scene.json]
     U --> W[three.js replay UI]
+    M[custom floor map<br/>drawn in the builder] --> G[grid routing +<br/>collision re-routing]
+    S --> G
+    G --> A
 ```
 
 **The floor** ([`slotwise/layout.py`](slotwise/layout.py)). A single-block parallel-aisle layout: 20 aisles 3 m apart, 40 one-metre bays per side, a front and a back cross aisle, the depot at the front of aisle 1. Each rack face holds 32 SKUs on its shelf levels, so all 49,688 products fit (51,200 slots). Walking distance between two points has a closed form: same aisle, the difference in depth; different aisles, the horizontal gap plus the shorter way round (front or back).
@@ -51,6 +91,12 @@ Co-occurrence counts come from 600,000 prior orders (sparse `XᵀX`; pairs seen 
 
 **Picker agents** ([`slotwise/sim.py`](slotwise/sim.py)). Time moves in 1-second ticks; pickers walk 1 m/s, spend 20 s at the depot per order and 8 s per order line. Aisles are narrow: an aisle cell holds one picker, so a picker behind someone who is picking waits (pick-face blocking), and two pickers meeting head-on squeeze past and both lose 4 s. Cross aisles are wide. Pickers pull orders from a shared queue. A picker held up for over 120 s squeezes past; the benchmark counts these separately from true jams so a gridlock can never hide.
 
+**Custom floors** ([`slotwise/gridmap.py`](slotwise/gridmap.py)). Any floor can be drawn on a 1 m grid: `.` floor, `#` rack (holds SKUs, picked from a neighbouring floor cell), `X` wall or column, `D` drop point. A floor cell walled in on both sides along one axis is narrow: one picker at a time. `parallel_aisles()` generates floors with any number of aisles, rack length, aisle width, cross-aisle width, rack blocks (middle cross aisles) and drop points; its defaults rebuild the benchmark floor cell for cell, and a test checks the grid distances match the analytic ones. On a custom floor, routes are shortest paths on the grid (BFS), each order ends at the drop point nearest its last pick, and the slotting agent's "aisles" become the connected runs of pick cells it finds in the map.
+
+**Collision re-routing** ([`slotwise/sim.py`](slotwise/sim.py), custom floors). A picker that is blocked re-plans the rest of its order around occupied narrow cells: other picks first, or a detour; it re-checks at 2, 4, 8, ... s so longer detours become acceptable as the wait grows. Before entering a narrow aisle it also looks 30 cells ahead in other pickers' plans for someone coming the other way. A new plan is taken only if it finishes sooner than the old one plus the expected wait. A test checks that a re-plan never loses a pick.
+
+**Energy** is an assumed electric pick-cart model, not a measurement: 0.07 Wh per metre, 0.02 Wh per pull-away from a stop, 20 W always-on.
+
 **Agent runs** use a fixed workload (the same 800 held-out orders for every configuration), so 1 and 16 pickers do the same work and picks per picker-hour counts only time pickers were busy.
 
 ## Run it
@@ -58,13 +104,18 @@ Co-occurrence counts come from 600,000 prior orders (sparse `XᵀX`; pairs seen 
 ```powershell
 pip install -e .[dev]
 python scripts/download_instacart.py      # ~715 MB into data/raw (not redistributed here)
-python -m pytest                          # 24 tests, includes a real-data sample
+python -m pytest                          # 38 tests, includes a real-data sample
 python scripts/benchmark.py               # ~4 min; writes results/benchmark.md and .json
+python scripts/bench_maps.py --cooc-orders 300000   # ~10 min; results/maps.md (300k fits in 8 GB RAM)
 python scripts/export_ui.py               # writes ui/data/scene.json from fresh sim runs
-python -m http.server 8000 -d ui          # then open http://localhost:8000
+python -m slotwise.server                 # then open http://127.0.0.1:8000
 ```
 
-The benchmark needs about 1.5 GB of free RAM. In the UI: pick a slotting strategy and routing policy, press **B** to flip between that strategy and random slotting at the same simulated minute, drag to orbit, scroll to zoom. The KPI panel and the heatmap are computed from the replayed trace, not stored separately.
+The server serves both pages. **Benchmark replay** (`index.html`) works from the committed `ui/data/scene.json`. **Build a floor** (`build.html`) needs the server: start from a generated layout, paint racks, floor, walls and drop points on the plan (or edit the map as text), pick a slotting strategy and routing, and run. The same held-out orders are picked twice, re-routing off and on, and the page shows the 3D replay plus a whole-run comparison. By default the server learns from `data/sample`; pass `--data data/raw` for the full dataset.
+
+![Floor builder: a two-block floor replayed in 3D, blocked pickers in red at the hot aisle mouths](docs/build.png)
+
+The benchmark needs about 1.5 GB of free RAM. In the replay: pick a slotting strategy and routing policy, press **B** to flip between that strategy and random slotting at the same simulated minute, drag to orbit, scroll to zoom. The KPI panel and the heatmap are computed from the replayed trace, not stored separately.
 
 ## What the numbers do not say
 
@@ -72,6 +123,8 @@ The benchmark needs about 1.5 GB of free RAM. In the UI: pick a slotting strateg
 - Every SKU gets the same slot size; real slotting also handles cube, weight and replenishment.
 - Re-slotting is not free: switching an ABC floor to co-occurrence relocates almost every SKU (the exact count is in the results). The benchmark compares steady states, not the move.
 - 2-opt is a heuristic; the exact optimum is only checked on orders with up to 10 pick points.
+- The custom-floor benchmark learns co-occurrence from 300,000 prior orders (the main one uses 600,000) so it fits in memory next to other work; its numbers are comparable with each other, not cell for cell with `results/benchmark.md`.
+- A 1 m cross aisle squeezed between racks and a wall counts as narrow, which is why the custom floors use 2 m cross aisles.
 
 ## Data
 
