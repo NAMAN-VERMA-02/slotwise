@@ -39,3 +39,18 @@ def test_compare_runs_the_same_orders_with_and_without_rerouting(inputs):
     assert len(out["faceLoad"]) == len(out["racks"])
     # every SKU fits: capacity grows when the map is small
     assert out["capacity"] * len(out["racks"]) >= inputs.catalog.n
+
+
+def test_rerouting_does_no_harm_on_a_crowded_floor(inputs):
+    """The case that used to backfire: concentrated slotting, 16 pickers.
+    Averaged over shuffles, re-routing must not cost energy, and any change
+    in waiting must stay inside the traffic-luck noise band (a few %)."""
+    rows = preset({"aisles": ["8"], "bays": ["18"], "cross_aisle": ["2"]})["rows"]
+    off_w, on_w, off_e, on_e = [], [], [], []
+    for shuffle in range(3):
+        out = run_compare(inputs, rows, "cooccurrence", "tsp", pickers=16, orders=200, shuffle=shuffle)
+        off, on = out["runs"]["off"]["kpi"], out["runs"]["on"]["kpi"]
+        off_w.append(off["wait_per_order_s"]); on_w.append(on["wait_per_order_s"])
+        off_e.append(off["energy_per_order_wh"]); on_e.append(on["energy_per_order_wh"])
+    assert sum(on_e) <= sum(off_e) * 1.005
+    assert sum(on_w) <= sum(off_w) * 1.05
