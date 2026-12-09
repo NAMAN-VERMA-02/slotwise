@@ -1,14 +1,14 @@
-// The 3D pick floor: racks, aisle traffic heatmap and picker agents.
-// Sim coordinates are metres: aisle a runs along x = a * pitch, y = 0 is the
-// front cross aisle, y = length the back one. Three.js uses X = x, Z = -y.
+// The 3D pick floor for any grid map: racks, walls, drop points, aisle
+// traffic heatmap and picker agents. Map rows are text: rows[y][x], row 0 is
+// the front. Cells: "." floor, "#" rack, "X" wall, "D" drop point.
+// Three.js uses X = x, Z = -y, one unit per metre.
 import * as THREE from "./vendor/three.module.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 
 const INK = new THREE.Color("#16181a");
 const RACK = new THREE.Color("#d9dbd6");
 const FLOOR = new THREE.Color("#eceeea");
-const PICKER = { move: "#ef6a12", pick: "#16181a", wait: "#d7261e", setup: "#8a8f94" };
-// Traffic ramp: floor grey -> blue -> deep navy.
+const PICKER = ["#ef6a12", "#16181a", "#d7261e", "#8a8f94"]; // move, pick, wait, at drop
 const HEAT_STOPS = ["#eceeea", "#b9cdf7", "#5b86ea", "#1f4fd1", "#0b2470"].map((c) => new THREE.Color(c));
 
 export function heatColor(t, out = new THREE.Color()) {
@@ -17,90 +17,81 @@ export function heatColor(t, out = new THREE.Color()) {
   return out.copy(HEAT_STOPS[i]).lerp(HEAT_STOPS[i + 1], x - i);
 }
 
+export function cellsOf(rows, kinds) {
+  const out = [];
+  rows.forEach((row, y) => [...row].forEach((c, x) => { if (kinds.includes(c)) out.push([x, y]); }));
+  return out;
+}
+
 export class Floor {
-  constructor(canvas, layout) {
-    this.layout = layout;
-    this.width = (layout.aisles - 1) * layout.pitch;
+  constructor(canvas) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setClearColor("#f4f5f2");
-    this.scene = new THREE.Scene();
-    this.center = new THREE.Vector3(this.width / 2, 0, -layout.length / 2);
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -500, 500);
-    this.camera.position.set(this.center.x - 26, 70, this.center.z + 38);
     this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.target.copy(this.center).add(new THREE.Vector3(-3, 0, 4));
     this.controls.enableDamping = true;
     this.controls.maxPolarAngle = Math.PI / 2.4;
-    this.controls.minZoom = 0.6;
-    this.controls.maxZoom = 4;
+    this.controls.minZoom = 0.5;
+    this.controls.maxZoom = 6;
+    this.size = [1, 1];
+    this.pickers = [];
+  }
+
+  // Build (or rebuild) the scene for a map. labels: optional [[x, y, text], ...].
+  setMap(rows, labels = []) {
+    this.rows = rows;
+    this.w = rows[0].length;
+    this.h = rows.length;
+    this.scene = new THREE.Scene();
     this.scene.add(new THREE.HemisphereLight("#ffffff", "#c9ccc4", 2.2));
     const sun = new THREE.DirectionalLight("#ffffff", 1.6);
     sun.position.set(-30, 60, 40);
     this.scene.add(sun);
-    this.buildFloor();
-    this.buildRacks();
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(this.w + 4, this.h + 6), new THREE.MeshLambertMaterial({ color: FLOOR }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set((this.w - 1) / 2, -0.02, -(this.h - 1) / 2 + 1);
+    this.scene.add(ground);
+    this.racks = this.blocks(cellsOf(rows, "#"), 1.1, 0.9, RACK);
+    this.blocks(cellsOf(rows, "X"), 2.4, 1, new THREE.Color("#6b7177"));
+    this.blocks(cellsOf(rows, "D"), 0.12, 1, INK);
     this.buildHeatCells();
-    this.buildLabels();
+    labels.forEach(([x, y, text]) => this.floorLabel(text, x, y));
     this.pickers = [];
+    this.frame();
   }
 
-  buildFloor() {
-    const { length } = this.layout;
-    const pad = 4;
-    const geo = new THREE.PlaneGeometry(this.width + 2 * pad, length + 2 * pad + 6);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: FLOOR }));
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(this.width / 2, -0.02, -length / 2 + 3);
-    this.scene.add(mesh);
-    // Depot pad in front of aisle 1.
-    const depot = new THREE.Mesh(new THREE.BoxGeometry(4, 0.08, 3), new THREE.MeshLambertMaterial({ color: INK }));
-    depot.position.set(-3.6, 0.04, 0);
-    this.scene.add(depot);
-  }
-
-  buildRacks() {
-    const { aisles, bays, pitch } = this.layout;
-    const count = aisles * 2 * bays;
-    const geo = new THREE.BoxGeometry(0.9, 1.1, 0.96);
-    geo.translate(0, 0.55, 0);
-    this.racks = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), count);
+  blocks(cells, height, size, color) {
+    if (!cells.length) return null;
+    const geo = new THREE.BoxGeometry(size, height, size);
+    geo.translate(0, height / 2, 0);
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), cells.length);
     const m = new THREE.Matrix4();
-    for (let face = 0; face < count; face++) {
-      const aisleSide = Math.floor(face / bays);
-      const bay = face % bays;
-      const aisle = Math.floor(aisleSide / 2);
-      const side = aisleSide % 2 ? 1 : -1;
-      m.makeTranslation(aisle * pitch + side * 1.05, 0, -(bay + 1));
-      this.racks.setMatrixAt(face, m);
-      this.racks.setColorAt(face, RACK);
-    }
-    this.scene.add(this.racks);
+    cells.forEach(([x, y], i) => {
+      mesh.setMatrixAt(i, m.makeTranslation(x, 0, -y));
+      mesh.setColorAt(i, color);
+    });
+    this.scene.add(mesh);
+    return mesh;
   }
 
-  // Shade each rack face by how many held-out picks it serves (0-255).
+  // Shade each rack cell (row-major order) by the held-out picks it serves, 0-255.
   setFaceLoad(load) {
     const c = new THREE.Color();
-    load.forEach((v, face) => {
-      this.racks.setColorAt(face, c.copy(RACK).lerp(INK, 0.9 * (v / 255)));
-    });
+    load.forEach((v, i) => this.racks.setColorAt(i, c.copy(RACK).lerp(INK, 0.9 * (v / 255))));
     this.racks.instanceColor.needsUpdate = true;
   }
 
   buildHeatCells() {
-    const { aisles, pitch, length } = this.layout;
-    this.cellIndex = new Map(); // "x,y" -> instance
-    const cells = [];
-    for (let a = 0; a < aisles; a++) for (let y = 1; y < length; y++) cells.push([a * pitch, y]);
-    for (let x = 0; x <= this.width; x++) cells.push([x, 0], [x, length]);
+    const cells = cellsOf(this.rows, ".");
+    this.cellIndex = new Map();
     const geo = new THREE.PlaneGeometry(0.96, 0.96);
     geo.rotateX(-Math.PI / 2);
-    this.heat = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial(), cells.length);
+    this.heat = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial(), Math.max(cells.length, 1));
     const m = new THREE.Matrix4();
     cells.forEach(([x, y], i) => {
       this.cellIndex.set(`${x},${y}`, i);
-      m.makeTranslation(x, 0.01, -y);
-      this.heat.setMatrixAt(i, m);
+      this.heat.setMatrixAt(i, m.makeTranslation(x, 0.01, -y));
       this.heat.setColorAt(i, FLOOR);
     });
     this.scene.add(this.heat);
@@ -112,74 +103,67 @@ export class Floor {
     for (const v of counts.values()) max = Math.max(max, v);
     const c = new THREE.Color();
     for (const [key, i] of this.cellIndex) {
-      const v = counts.get(key) || 0;
-      this.heat.setColorAt(i, heatColor(Math.sqrt(v / max), c));
+      this.heat.setColorAt(i, heatColor(Math.sqrt((counts.get(key) || 0) / max), c));
     }
     this.heat.instanceColor.needsUpdate = true;
   }
 
-  buildLabels() {
-    // Aisle numbers stencilled on the floor in front of each aisle.
-    for (let a = 0; a < this.layout.aisles; a++) {
-      const tex = labelTexture(String(a + 1).padStart(2, "0"), 64);
-      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), mat);
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(a * this.layout.pitch, 0.02, 1.4);
-      this.scene.add(mesh);
-    }
-    const depot = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.2),
-      new THREE.MeshBasicMaterial({ map: labelTexture("DEPOT", 40, "#f4f5f2", 4), transparent: true }));
-    depot.rotation.x = -Math.PI / 2;
-    depot.position.set(-3.6, 0.1, 0);
-    this.scene.add(depot);
+  floorLabel(text, x, y) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#16181a";
+    ctx.font = '700 80px "Barlow Condensed", sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 64, 64);
+    const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.02, -y);
+    this.scene.add(mesh);
   }
 
-  setPickerCount(n) {
-    const body = new THREE.CapsuleGeometry(0.62, 1.2, 4, 16);
-    body.translate(0, 1.2, 0);
-    while (this.pickers.length < n) {
-      const mesh = new THREE.Mesh(body, new THREE.MeshLambertMaterial({ color: PICKER.move }));
+  // positions: [[x, y, state], ...], already interpolated between ticks.
+  setPickers(positions) {
+    const body = new THREE.CapsuleGeometry(0.38, 0.8, 4, 16);
+    body.translate(0, 0.8, 0);
+    while (this.pickers.length < positions.length) {
+      const mesh = new THREE.Mesh(body, new THREE.MeshLambertMaterial());
       this.scene.add(mesh);
       this.pickers.push(mesh);
     }
-  }
-
-  // positions: [[x, y, state], ...] already interpolated.
-  setPickers(positions) {
-    const names = ["move", "pick", "wait", "setup"];
     positions.forEach(([x, y, state], k) => {
-      const mesh = this.pickers[k];
-      mesh.position.set(x, 0, -y);
-      mesh.material.color.set(PICKER[names[state]]);
+      this.pickers[k].position.set(x, 0, -y);
+      this.pickers[k].material.color.set(PICKER[state]);
     });
   }
 
+  // Isometric view fitted to the whole map.
+  frame() {
+    const cx = (this.w - 1) / 2, cz = -(this.h - 1) / 2;
+    const r = Math.max(this.w, this.h);
+    this.controls.target.set(cx, 0, cz);
+    this.camera.position.set(cx - 0.45 * r, 1.1 * r, cz + 0.75 * r);
+    this.camera.zoom = 1;
+    this.resize(...this.size);
+  }
+
   resize(w, h) {
+    this.size = [w, h];
     this.renderer.setSize(w, h, false);
-    const span = Math.max(this.width, this.layout.length) * 0.6;
+    if (!this.rows) return;
+    // Fit the map's diagonal in the shorter screen side.
     const aspect = w / h;
-    Object.assign(this.camera, { left: -span * aspect, right: span * aspect, top: span, bottom: -span });
+    const half = Math.hypot(this.w, this.h) * 0.4;
+    const vert = aspect >= 1 ? half : half / aspect;
+    Object.assign(this.camera, { left: -vert * aspect, right: vert * aspect, top: vert, bottom: -vert });
     this.camera.updateProjectionMatrix();
   }
 
   render() {
+    if (!this.scene) return;
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   }
-}
-
-function labelTexture(text, size, color = "#16181a", scale = 1) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128 * scale;
-  canvas.height = 128 * (scale > 1 ? 1.33 : 1);
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = color;
-  ctx.font = `700 ${size * (scale > 1 ? 2 : 1.4)}px "Barlow Condensed", sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, canvas.width / 2, canvas.height / 2);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.anisotropy = 4;
-  return tex;
 }

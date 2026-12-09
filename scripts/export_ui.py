@@ -18,13 +18,30 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from slotwise.experiment import STRATEGIES, build_world, order_routes  # noqa: E402
+from slotwise.gridmap import parallel_aisles  # noqa: E402
 from slotwise.routing import POLICIES  # noqa: E402
 from slotwise.sim import SimParams, simulate  # noqa: E402
 
 
-def face_load(world, plan) -> list[int]:
-    """Held-out picks per face on a log scale, 0-255 (how hot each rack face is)."""
-    picks = np.bincount(plan[world.heldout.skus], minlength=world.layout.n_faces)
+def rack_order(layout, grid) -> np.ndarray:
+    """Layout face index for each rack cell of the equivalent grid map.
+
+    The grid puts aisle a at x = a * pitch + 1, with its racks one cell to
+    either side, so the UI can draw the benchmark floor like any custom map.
+    """
+    index = {cell: i for i, cell in enumerate(grid.racks)}
+    order = np.empty(layout.n_faces, dtype=int)
+    for face in range(layout.n_faces):
+        aisle_side, bay = divmod(face, layout.bays)
+        aisle, side = divmod(aisle_side, 2)
+        x = aisle * layout.pitch + 1 + (1 if side else -1)
+        order[index[(x, bay + 1)]] = face
+    return order
+
+
+def face_load(world, plan, order) -> list[int]:
+    """Held-out picks per rack cell on a log scale, 0-255 (how hot each face is)."""
+    picks = np.bincount(plan[world.heldout.skus], minlength=world.layout.n_faces)[order]
     return np.round(255 * np.log1p(picks) / np.log1p(picks.max())).astype(int).tolist()
 
 
@@ -51,6 +68,9 @@ def main() -> None:
     a = ap.parse_args()
 
     world = build_world(Path(a.raw), a.heldout, a.cooc_orders, a.seed)
+    lay = world.layout
+    grid = parallel_aisles(lay.n_aisles, lay.bays)
+    order = rack_order(lay, grid)
     params = SimParams(shift_s=a.warmup_s + a.trace_s)
     queue = np.random.default_rng(a.seed).permutation(len(world.heldout))
     scenarios = {}
@@ -59,14 +79,15 @@ def main() -> None:
             res = simulate(world.layout, order_routes(world, s, p, queue), a.pickers, params,
                            trace_s=a.warmup_s + a.trace_s)
             trace = np.array(res.trace[a.warmup_s:], dtype=np.int16)  # (ticks, pickers * 3)
+            trace[:, 0::3] += 1  # layout x -> grid x
             scenarios[f"{s}/{p}"] = {"trace": base64.b64encode(trace.tobytes()).decode()}
             print(f"  {s}/{p}: {res.orders} orders in {params.shift_s} s")
         plan = world.plans[s]
-        scenarios[s] = {"faceLoad": face_load(world, plan), "aisles": aisle_highlights(world, plan)}
+        scenarios[s] = {"faceLoad": face_load(world, plan, order), "aisles": aisle_highlights(world, plan)}
 
     bench = json.loads(Path("results/benchmark.json").read_text(encoding="utf-8"))
-    lay = world.layout
     scene = {
+        "grid": grid.rows,
         "layout": {"aisles": lay.n_aisles, "bays": lay.bays, "pitch": lay.pitch,
                    "length": lay.length, "capacity": lay.capacity},
         "sim": {"pickers": a.pickers, "ticks": a.trace_s, "warmupS": a.warmup_s, "pickS": params.pick_s,
