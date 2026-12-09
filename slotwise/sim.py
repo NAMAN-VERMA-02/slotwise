@@ -34,8 +34,8 @@ class SimParams:
     max_block_s: int = 120
     shift_s: int = 4 * 3600  # stop here even if orders remain
     # Collision re-routing (custom grid maps only): after ``reroute_after_s``
-    # blocked, look for a detour around occupied narrow cells and take it if
-    # its extra metres cost less than the expected wait.
+    # blocked, and again at doubling intervals, look for a detour around
+    # occupied narrow cells; take it if its extra metres beat the expected wait.
     reroute: bool = False
     reroute_after_s: int = 2
     # Electric pick cart, assumed values: traction per metre, the extra draw of
@@ -57,7 +57,7 @@ class Picker:
     order_lines: int = 0
     order_dist: int = 0
     order_starts: int = 0
-    rerouted: bool = False  # one detour per blocked spell
+    next_try: int = 0  # blocked seconds at which to look for a detour again
 
     @property
     def cell(self):
@@ -169,10 +169,12 @@ def _step(layout, params, pickers, k, target, occupied, res) -> None:
         res.patience_passes += 1
         _move(layout, p, k, target, occupied, res)
         return
-    if (params.reroute and p.blocked >= params.reroute_after_s and not p.rerouted
-            and hasattr(layout, "path") and _reroute(layout, p, q, occupied)):
-        res.reroutes += 1
-        return
+    if params.reroute and hasattr(layout, "path") and p.blocked >= max(p.next_try, params.reroute_after_s):
+        if _reroute(layout, p, q, occupied):
+            res.reroutes += 1
+            return
+        # Look again at 2, 4, 8, ... s: the longer the wait, the longer a detour may be.
+        p.next_try = 2 * max(p.next_try, params.reroute_after_s)
     if p.blocked >= 10 * params.max_block_s:  # should never happen: a true gridlock
         res.forced_moves += 1
         _move(layout, p, k, target, occupied, res)
@@ -193,7 +195,7 @@ def _move(layout, p, k, target, occupied, res, swap_with=None) -> None:
         p.order_starts += 1
     p.i += 1
     p.blocked = 0
-    p.rerouted = False
+    p.next_try = 0
     p.order_dist += 1
     p.dwell = p.dwell_at[p.i]
     p.state = PICK if p.dwell else MOVE
@@ -206,7 +208,6 @@ def _reroute(layout, p: Picker, q: Picker, occupied: dict) -> bool:
     wait: the blocker's remaining dwell, or, if it is itself stuck, the time
     this picker has already waited (jams tend to persist).
     """
-    p.rerouted = True
     j = next((k for k in range(p.i + 1, len(p.cells)) if p.dwell_at[k]), len(p.cells) - 1)
     goal = p.cells[j]
     blocked = frozenset(c for c in occupied if c != p.cell)

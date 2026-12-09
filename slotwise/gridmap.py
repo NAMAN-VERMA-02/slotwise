@@ -167,13 +167,15 @@ def _bfs_cached(grid: GridMap, src: Cell) -> np.ndarray:
 
 def parallel_aisles(n_aisles: int = 20, bays: int = 40, aisle_width: int = 1,
                     rack_depth: int = 2, cross_aisle: int = 1, drops: str = "left",
-                    capacity: int = 32) -> GridMap:
+                    blocks: int = 1, capacity: int = 32) -> GridMap:
     """A single-block parallel-aisle floor; the defaults rebuild the benchmark layout.
 
     aisle_width  walkable cells between rack rows (1 = narrow, one picker at a time)
     rack_depth   2 = back-to-back racks between aisles, 1 = one shared rack row
     cross_aisle  width of the front and back cross aisles
     drops        "left" (in front of aisle 1), "centre", or "both" (left and right ends)
+    blocks       rack blocks front to back; each extra block adds a middle cross
+                 aisle, giving pickers a way round a blocked aisle
     """
     cols = []
     for a in range(n_aisles):
@@ -182,9 +184,12 @@ def parallel_aisles(n_aisles: int = 20, bays: int = 40, aisle_width: int = 1,
             cols += ["rack"] * rack_depth
     edge = ["rack"]  # outer racks on both walls
     cols = edge + cols + edge
-    rack_rows = ["".join(RACK if k == "rack" else FLOOR for k in cols)] * bays
+    rack_row = "".join(RACK if k == "rack" else FLOOR for k in cols)
     open_row = FLOOR * len(cols)
-    rows = [open_row] * cross_aisle + rack_rows + [open_row] * cross_aisle
+    rows = [open_row] * cross_aisle
+    for b in range(blocks):
+        n = bays // blocks + (b < bays % blocks)  # spread the bays evenly
+        rows += [rack_row] * n + [open_row] * cross_aisle
     front = list(rows[0])
     first_aisle = 1
     spots = {"left": [first_aisle], "centre": [len(cols) // 2],
