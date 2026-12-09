@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>slotwise · build a floor</title>
+  <meta name="description" content="Draw a warehouse floor, let the slotting agent place real Instacart SKUs, and watch picker agents re-route around each other.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2316181a'/%3E%3Crect x='3' y='3' width='2' height='10' fill='%23f4f5f2'/%3E%3Crect x='7' y='3' width='2' height='10' fill='%23f4f5f2'/%3E%3Crect x='11' y='3' width='2' height='10' fill='%23ef6a12'/%3E%3C/svg%3E">
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="loading">
+  <header class="bar">
+    <h1>slotwise</h1>
+    <nav class="nav" aria-label="Pages">
+      <a href="index.html">Benchmark replay</a>
+      <a href="build.html" aria-current="page">Build a floor</a>
+    </nav>
+  </header>
+
+  <main class="app">
+    <section class="stage" aria-label="Floor">
+      <canvas id="plan" class="plan" aria-label="Floor plan editor. Drag to paint cells with the selected tool."></canvas>
+      <canvas id="floor" hidden aria-label="3D replay of the picker agents on this floor"></canvas>
+      <div class="stage-top">
+        <span id="scenario-name" class="scenario">Your floor</span>
+        <div class="segmented compact stage-toggle" role="radiogroup" id="view" aria-label="View"></div>
+      </div>
+      <div class="legend" id="plan-legend" aria-label="Plan legend">
+        <div class="legend-row">
+          <span class="swatch rack"></span>Rack
+          <span class="swatch floor"></span>Floor
+          <span class="swatch narrow"></span>Narrow (one picker)
+          <span class="swatch wall"></span>Wall
+          <span class="swatch drop"></span>Drop point
+        </div>
+        <div class="legend-row caption" id="plan-stats"></div>
+      </div>
+      <div class="legend" id="run-legend" hidden aria-label="Legend">
+        <div class="legend-row">
+          <span class="caption">Aisle traffic</span>
+          <span id="heat-ramp" class="ramp" aria-hidden="true"></span>
+          <span class="caption">busiest</span>
+        </div>
+        <div class="legend-row">
+          <span class="dot move"></span>Walking <b id="now-move">0</b>
+          <span class="dot pick"></span>Picking <b id="now-pick">0</b>
+          <span class="dot wait"></span>Blocked <b id="now-wait">0</b>
+          <span class="dot setup"></span>At drop <b id="now-setup">0</b>
+        </div>
+      </div>
+    </section>
+
+    <aside class="rail">
+      <form id="preset" class="field preset">
+        <legend class="caption">Start from a layout</legend>
+        <label>Aisles <input name="aisles" type="number" min="1" max="40" value="10"></label>
+        <label>Rack length m <input name="bays" type="number" min="1" max="100" value="20"></label>
+        <label>Aisle width m <input name="aisle_width" type="number" min="1" max="4" value="1"></label>
+        <label>Cross aisle m <input name="cross_aisle" type="number" min="1" max="4" value="1"></label>
+        <label>Rack blocks <input name="blocks" type="number" min="1" max="6" value="1"></label>
+        <label>Racks between aisles
+          <select name="rack_depth"><option value="2">Back to back</option><option value="1">Single row</option></select>
+        </label>
+        <label>Drop points
+          <select name="drops"><option value="left">Front left</option><option value="centre">Front centre</option><option value="both">Both front corners</option></select>
+        </label>
+        <button type="submit" class="button">Generate floor</button>
+      </form>
+
+      <fieldset class="field">
+        <legend class="caption">Paint on the plan</legend>
+        <div class="segmented" role="radiogroup" id="tool" aria-label="Paint tool"></div>
+      </fieldset>
+
+      <fieldset class="field run">
+        <legend class="caption">Simulate</legend>
+        <div class="segmented" role="radiogroup" id="strategy" aria-label="Slotting strategy"></div>
+        <div class="segmented" role="radiogroup" id="policy" aria-label="Routing"></div>
+        <div class="pair">
+          <label>Pickers <input id="pickers" type="number" min="1" max="32" value="10"></label>
+          <label>Orders <input id="orders" type="number" min="1" max="400" value="150"></label>
+        </div>
+        <button id="simulate" type="button" class="button primary">Run on held-out orders</button>
+        <p id="status" class="note" role="status"></p>
+      </fieldset>
+
+      <div id="results" hidden>
+        <fieldset class="field">
+          <legend class="caption">Collision re-routing</legend>
+          <div class="segmented" role="radiogroup" id="reroute" aria-label="Collision re-routing"></div>
+        </fieldset>
+        <div class="field playback">
+          <button id="play" class="play" type="button" aria-pressed="true" aria-label="Pause">
+            <svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12"/><rect x="9.5" y="2" width="3.5" height="12"/></svg>
+            <svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z"/></svg>
+          </button>
+          <input id="scrub" type="range" min="0" value="0" aria-label="Simulated time">
+          <div class="segmented compact" role="radiogroup" id="speed" aria-label="Playback speed"></div>
+          <span class="caption">Simulated time <span id="clock">00:00</span></span>
+        </div>
+        <section id="label" class="label" aria-live="polite" aria-label="Live KPIs">
+          <div class="cell wide">
+            <span class="caption">Walk per order</span>
+            <span class="value"><span id="kpi-dist">—</span><small>m</small></span>
+          </div>
+          <div class="cell">
+            <span class="caption">Picks / picker-hour</span>
+            <span class="value" id="kpi-pph">—</span>
+          </div>
+          <div class="cell">
+            <span class="caption">Congestion wait / order</span>
+            <span class="value"><span id="kpi-wait">—</span><small>s</small></span>
+          </div>
+          <div class="cell">
+            <span class="caption">Time blocked</span>
+            <span class="value" id="kpi-share">—</span>
+          </div>
+          <div class="cell">
+            <span class="caption">Orders done</span>
+            <span class="value" id="kpi-orders">0</span>
+          </div>
+        </section>
+        <section class="manifest" aria-labelledby="compare-title">
+          <h2 id="compare-title">Whole run · re-routing off vs on</h2>
+          <table id="compare">
+            <thead><tr><th scope="col">Measure</th><th scope="col">Off</th><th scope="col">On</th><th scope="col">Change</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p class="note">Same orders both times. Energy uses an assumed electric pick-cart model (0.07 Wh/m, 0.02 Wh per pull-away, 20 W always-on).</p>
+        </section>
+      </div>
+
+      <details class="field text-map">
+        <summary class="caption">Map as text</summary>
+        <p class="note"><code>.</code> floor · <code>#</code> rack · <code>X</code> wall · <code>D</code> drop point. Top line is the back of the building.</p>
+        <textarea id="map-text" rows="10" spellcheck="false" aria-label="Map as text"></textarea>
+        <button id="apply-text" type="button" class="button">Apply text</button>
+      </details>
+    </aside>
+  </main>
+
+  <div id="error" class="error" role="alert" hidden>
+    <h2>The floor builder needs its server</h2>
+    <p id="error-text"></p>
+    <p>Start it with <code>python -m slotwise.server</code> and open the address it prints.</p>
+  </div>
+  <script type="module" src="build.js"></script>
+</body>
+</html>
