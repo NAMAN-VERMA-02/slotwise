@@ -9,7 +9,7 @@ A warehouse digital twin that replays **real Instacart orders**. A slotting agen
 - Co-occurrence slotting cuts walking per order by **61%** versus random (306 m to 119 m with TSP routing) and by 25% versus ABC velocity slotting.
 - With one picker that becomes **170 picks per picker-hour vs 92** for random slotting.
 - But packing what sells together into the same few aisles also packs the pickers together. At 16 pickers the congestion wait per order goes from 14 s (random) to **114 s**, and co-occurrence ends up **level with ABC** (113 vs 116 picks/h). The best slotting for one picker is not the best slotting for a busy floor.
-- You can draw your own floor (aisle widths, cross aisles, walls, drop points) and watch the agents on it. On a busy floor, layout beats clever routing: two extra cross aisles lift co-occurrence from 111 to 127 picks/h and cut cart energy 17%, while collision re-routing only helps when traffic is already spread out ([`results/maps.md`](results/maps.md)).
+- You can draw your own floor (aisle widths, cross aisles, walls, drop points) and watch the agents on it. On a busy floor, layout beats clever routing: two extra cross aisles lift co-occurrence from 113 to 129 picks/h and cut cart energy 17%. Collision re-routing is held to a do-no-harm rule: across 16 floor and slotting combinations it is never measurably worse, and it trims waiting by up to 4% on the most crowded floors ([`results/maps.md`](results/maps.md)).
 
 ## Results
 
@@ -37,17 +37,22 @@ Co-occurrence's lead shrinks from +18% over ABC at one picker to a tie at sixtee
 
 **Routing quality.** On 300 held-out orders with 3 to 10 pick points, 2-opt TSP was exactly optimal in 98.3% of orders (checked against Held-Karp), mean gap 0.05%, worst 4.4%.
 
-**Custom floors at 16 pickers** (co-occurrence slotting, TSP, 400 held-out orders; `results/maps.md`):
+**Custom floors at 16 pickers** (co-occurrence slotting, TSP, 300 held-out orders, mean of 4 shuffles of who picks what; `results/maps.md`):
 
 | floor (same 1,600 rack cells) | floor area m² | picks / picker-h | wait s / order | Wh / order |
 |---|---|---|---|---|
-| 1 block, 1 m aisles | 2,640 | 111.3 | 120.8 | 10.30 |
-| 3 blocks, 1 m aisles | 2,880 | 127.3 | 97.2 | 8.53 |
-| 1 block, 2 m aisles | 3,520 | 161.0 | 0.0 | 10.49 |
+| 1 block, 1 m aisles | 2,640 | 112.6 | 124.0 | 10.23 |
+| 3 blocks, 1 m aisles | 2,880 | 128.9 | 98.8 | 8.51 |
+| 1 block, 2 m aisles | 3,520 | 164.3 | 0.0 | 10.39 |
 
 Two extra cross aisles (+9% floor area) cut both waiting and cart energy; 2 m aisles remove congestion completely for +33% area.
 
-**Collision re-routing is not a free win.** With ABC slotting (traffic spread out) it cuts congestion wait by 11 to 31% on every 1 m-aisle floor (3 blocks, 16 pickers: 37.3 to 28.1 s per order) for about 3% more walking and 2 to 3% more energy. With co-occurrence slotting at 16 pickers it makes things worse (wait +38 to +75%): every detour leads into another hot aisle next to the depot. Two other ideas were tried and dropped because they lost: detours alone (no change on single-block floors, where going round an aisle costs ~40 m) and yielding at the aisle mouth instead of squeezing past (wait doubled: a 4 s squeeze is cheaper than waiting for an aisle to clear).
+**Collision re-routing that never makes things worse.** The first version helped where traffic was spread out (ABC slotting: up to 31% less waiting) but backfired on crowded co-occurrence floors (16 pickers: +38 to +75% waiting). Two findings fixed it:
+
+1. *Traffic luck is large.* With re-routing off, just shuffling which picker takes which order moves the average wait by 4 to 15%. So re-routing is now judged over 4 paired shuffles with a 95% interval, not from one run.
+2. *The harm came from re-sequencing.* A picker that did its other picks first came back into the hot aisle from the far end and squeezed head-on past the whole queue, costing every picker in it 4 s. The planner only checked its first leg for traffic.
+
+The do-no-harm rule now charges each new plan for the squeezes its later legs would cause, estimates the wait from the real queue ahead (whoever is actually picking), and refuses any plan that uses more cart energy than the standing it avoids. Result over all 16 floor, slotting and picker combinations: **0 cases measurably worse** on wait, time to finish, energy or distance. Gains are modest: up to 4.2% less waiting and 1.7% faster finish on the most crowded floor (3 blocks, co-occurrence, 16 pickers). The price is caution: an intermediate version of the rule still cut waiting 3 to 7% on ABC floors, and that gain is gone, because every busy cell now counts against a plan. Ideas tried and dropped: a head-on look-ahead at aisle entry (net harm), yielding at the aisle mouth (wait doubled), a cap on re-planning when many pickers are blocked (only diluted the harm), and a larger time margin (same).
 
 ## How it works
 
@@ -93,7 +98,7 @@ Co-occurrence counts come from 600,000 prior orders (sparse `XᵀX`; pairs seen 
 
 **Custom floors** ([`slotwise/gridmap.py`](slotwise/gridmap.py)). Any floor can be drawn on a 1 m grid: `.` floor, `#` rack (holds SKUs, picked from a neighbouring floor cell), `X` wall or column, `D` drop point. A floor cell walled in on both sides along one axis is narrow: one picker at a time. `parallel_aisles()` generates floors with any number of aisles, rack length, aisle width, cross-aisle width, rack blocks (middle cross aisles) and drop points; its defaults rebuild the benchmark floor cell for cell, and a test checks the grid distances match the analytic ones. On a custom floor, routes are shortest paths on the grid (BFS), each order ends at the drop point nearest its last pick, and the slotting agent's "aisles" become the connected runs of pick cells it finds in the map.
 
-**Collision re-routing** ([`slotwise/sim.py`](slotwise/sim.py), custom floors). A picker that is blocked re-plans the rest of its order around occupied narrow cells: other picks first, or a detour; it re-checks at 2, 4, 8, ... s so longer detours become acceptable as the wait grows. Before entering a narrow aisle it also looks 30 cells ahead in other pickers' plans for someone coming the other way. A new plan is taken only if it finishes sooner than the old one plus the expected wait. A test checks that a re-plan never loses a pick.
+**Collision re-routing** ([`slotwise/sim.py`](slotwise/sim.py), custom floors). A picker that is blocked re-plans the rest of its order: other picks first, or a detour, using paths that avoid both occupied narrow cells and the cells other pickers will walk through in their next 30 steps. It re-checks at 2, 4, 8, ... s. The new plan must pass a do-no-harm rule: it has to save at least 3 s against a realistic wait (follow the queue to whoever is actually picking and use their remaining pick time), and it must not use more cart energy than the standing it avoids (one extra metre costs as much as ~13 s of always-on draw), so time is never bought with electricity. Tests check that a blocked picker does its other pick first, that an energy-costly detour is refused (and taken once traction is free), that a re-plan never loses a pick, and that on a crowded sample floor re-routing costs no energy.
 
 **Energy** is an assumed electric pick-cart model, not a measurement: 0.07 Wh per metre, 0.02 Wh per pull-away from a stop, 20 W always-on.
 
@@ -104,9 +109,9 @@ Co-occurrence counts come from 600,000 prior orders (sparse `XᵀX`; pairs seen 
 ```powershell
 pip install -e .[dev]
 python scripts/download_instacart.py      # ~715 MB into data/raw (not redistributed here)
-python -m pytest                          # 38 tests, includes a real-data sample
+python -m pytest                          # 40 tests, includes a real-data sample
 python scripts/benchmark.py               # ~4 min; writes results/benchmark.md and .json
-python scripts/bench_maps.py --cooc-orders 300000   # ~10 min; results/maps.md (300k fits in 8 GB RAM)
+python scripts/bench_maps.py --cooc-orders 300000   # ~8 min; results/maps.md (300k fits in 8 GB RAM)
 python scripts/export_ui.py               # writes ui/data/scene.json from fresh sim runs
 python -m slotwise.server                 # then open http://127.0.0.1:8000
 ```
