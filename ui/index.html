@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>slotwise · warehouse slotting replay</title>
+  <meta name="description" content="Picker agents replaying real held-out Instacart orders under four slotting strategies and three routing policies.">
+  <link rel="stylesheet" href="style.css">
+  <link rel="preload" href="vendor/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body class="loading">
+  <header class="bar">
+    <h1>slotwise</h1>
+    <p>Eight picker agents replaying real held-out Instacart orders on a 20-aisle pick floor.</p>
+  </header>
+
+  <main class="app">
+    <section class="stage" aria-label="Pick floor">
+      <canvas id="floor" aria-label="Isometric warehouse floor with racks, aisle traffic and picker agents"></canvas>
+      <div class="stage-top">
+        <span id="scenario-name" class="scenario"></span>
+        <span class="clock" aria-label="Simulated time"><span id="clock">00:00</span> / 30:00</span>
+      </div>
+      <div class="legend" aria-label="Legend">
+        <div class="legend-row">
+          <span class="caption">Aisle traffic</span>
+          <span id="heat-ramp" class="ramp" aria-hidden="true"></span>
+          <span class="caption">busiest</span>
+        </div>
+        <div class="legend-row">
+          <span class="dot move"></span>Walking <b id="now-move">0</b>
+          <span class="dot pick"></span>Picking <b id="now-pick">0</b>
+          <span class="dot wait"></span>Blocked <b id="now-wait">0</b>
+          <span class="dot setup"></span>At depot <b id="now-setup">0</b>
+        </div>
+        <div class="legend-row caption">Rack shade: held-out picks served by that face</div>
+      </div>
+    </section>
+
+    <aside class="rail">
+      <fieldset class="field">
+        <legend class="caption">Slotting strategy</legend>
+        <div class="segmented" role="radiogroup" id="slotting" data-key="slotting" aria-label="Slotting strategy"></div>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="caption">Routing policy</legend>
+        <div class="segmented" role="radiogroup" id="policy" data-key="policy" aria-label="Routing policy"></div>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="caption">Compare <kbd>B</kbd></legend>
+        <div class="segmented" role="radiogroup" id="view" data-key="view" aria-label="Before or after slotting"></div>
+      </fieldset>
+      <div class="field playback">
+        <button id="play" class="play" type="button" aria-pressed="true" aria-label="Pause">
+          <svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12"/><rect x="9.5" y="2" width="3.5" height="12"/></svg>
+          <svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z"/></svg>
+        </button>
+        <input id="scrub" type="range" min="0" value="0" aria-label="Simulated time">
+        <div class="segmented compact" role="radiogroup" id="speed" data-key="speed" aria-label="Playback speed"></div>
+      </div>
+
+      <section id="label" class="label" aria-live="polite" aria-label="Live KPIs">
+        <div class="cell wide">
+          <span class="caption">Walk per order</span>
+          <span class="value"><span id="kpi-dist">—</span><small>m</small></span>
+        </div>
+        <div class="cell">
+          <span class="caption">Picks / picker-hour</span>
+          <span class="value" id="kpi-pph">—</span>
+        </div>
+        <div class="cell">
+          <span class="caption">Congestion wait / order</span>
+          <span class="value"><span id="kpi-wait">—</span><small>s</small></span>
+        </div>
+        <div class="cell">
+          <span class="caption">Time blocked</span>
+          <span class="value" id="kpi-share">—</span>
+        </div>
+        <div class="cell">
+          <span class="caption">Orders done</span>
+          <span class="value" id="kpi-orders">0</span>
+        </div>
+      </section>
+
+      <section class="manifest" aria-labelledby="manifest-title">
+        <h2 id="manifest-title">Full benchmark · <span id="manifest-policy"></span></h2>
+        <table id="manifest">
+          <thead><tr><th scope="col">Slotting</th><th scope="col">Walk m</th><th scope="col">Picks/h</th><th scope="col">Wait s</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p id="manifest-note" class="note"></p>
+      </section>
+    </aside>
+  </main>
+
+  <div id="error" class="error" role="alert" hidden>
+    <h2>The replay could not load</h2>
+    <p id="error-text"></p>
+    <p>Serve this folder over HTTP (for example <code>python -m http.server -d ui</code>); browsers block <code>fetch</code> from <code>file://</code>.</p>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
