@@ -56,7 +56,7 @@ The do-no-harm rule now charges each new plan for the squeezes its later legs wo
 
 ## How it works
 
-![slotwise pipeline drawn as a metro map: Prior orders → Slotting agent → Routing → Pickers → Benchmark → Replay UI](docs/pipeline.svg)
+![slotwise pipeline drawn as an engineering drawing: Prior orders → Slotting agent → Routing → Pickers → Benchmark → Replay UI](docs/pipeline.svg)
 
 
 ```mermaid
