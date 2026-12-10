@@ -56,6 +56,9 @@ The do-no-harm rule now charges each new plan for the squeezes its later legs wo
 
 ## How it works
 
+![slotwise pipeline drawn as a metro map: Prior orders → Slotting agent → Routing → Pickers → Benchmark → Replay UI](docs/pipeline.svg)
+
+
 ```mermaid
 flowchart LR
     subgraph data [Instacart 2017]
