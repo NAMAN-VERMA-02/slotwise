@@ -55,7 +55,7 @@ async function api(path, body) {
     throw new Error("Could not reach the slotwise server.");
   }
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error || `The server answered ${res.status}.`);
+  if (!res.ok) throw new Error(json.error || ([404, 405].includes(res.status) ? "This needs the slotwise server, which the online demo does not run. Clone the repo and run it locally." : `The server answered ${res.status}.`));
   return json;
 }
 
