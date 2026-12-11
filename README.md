@@ -1,5 +1,7 @@
 # slotwise
 
+[![live demo](https://img.shields.io/badge/live%20demo-open-2ea44f)](https://naman-verma-02.github.io/slotwise/) (replay works in the browser; floor builder simulate needs the local server)
+
 A warehouse digital twin that replays **real Instacart orders**. A slotting agent decides where 49,688 products live on a 20-aisle pick floor; picker agents walk the routes, pick, and get in each other's way in narrow aisles. The benchmark answers one question with measured numbers: *how much does smarter slotting actually save, and what happens to that saving when the floor gets busy?*
 
 ![slotwise replay UI: the 20-aisle floor with co-occurrence slotting, live KPIs and the benchmark table](docs/ui.png)
